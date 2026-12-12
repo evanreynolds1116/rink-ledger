@@ -1,0 +1,4 @@
+# Keep LF in the repo so Windows and CI (Linux) see identical files.
+* text=auto eol=lf
+*.json text eol=lf
+*.duckdb binary
