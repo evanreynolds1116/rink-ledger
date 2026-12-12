@@ -39,13 +39,13 @@ Decisions:
 
 ## Data sources and ingestion
 
-The main source is the NHL's public but undocumented web API. It has no official support, so the first task is to confirm each endpoint still returns what is listed here (approximate, from memory) and save a sample response as a test fixture.
+The main source is the NHL's public but undocumented web API. It has no official support, so the first task is to confirm each endpoint still returns what is listed here (approximate, from memory) and save a sample response as a test fixture. Done in Phase 0: see [ADR 0001](adr/0001-source-endpoints.md) for what each endpoint actually returns.
 
 | Data | Endpoint (verify first) | Raw table | Load pattern |
 | --- | --- | --- | --- |
-| Schedule and game IDs | `api-web.nhle.com/v1/schedule/{date}` | `raw.schedule` | Daily, by date |
-| Play-by-play events | `api-web.nhle.com/v1/gamecenter/{game_id}/play-by-play` | `raw.play_by_play` | Each final game once, then re-pull for 7 days |
-| Boxscore and scoring summary | `api-web.nhle.com/v1/gamecenter/{game_id}/boxscore` | `raw.boxscore` | Same as play-by-play |
+| Schedule and game IDs | `api-web.nhle.com/v1/schedule/{date}` | `raw.schedule` | Daily; each call returns 7 days, so backfills step a week at a time |
+| Play-by-play events, including goal scoring credit | `api-web.nhle.com/v1/gamecenter/{game_id}/play-by-play` | `raw.play_by_play` | Each final game once, then re-pull for 7 days |
+| Boxscore (player game stats; no scoring summary, see ADR 0001) | `api-web.nhle.com/v1/gamecenter/{game_id}/boxscore` | `raw.boxscore` | Same as play-by-play |
 | Shift charts | `api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId={game_id}` | `raw.shifts` | Same as play-by-play |
 | Team rosters | `api-web.nhle.com/v1/roster/{team}/{season}` | `raw.rosters` | Daily, all 32 teams |
 | Player bios | `api-web.nhle.com/v1/player/{player_id}/landing` | `raw.players` | New player IDs only |
@@ -107,7 +107,7 @@ The warehouse is a Kimball star schema. Every model's YAML states its grain in o
 
 ### Staging (views, one per raw table)
 
-Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__scoring_summary`.
+Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
 
 ### Intermediate
 
@@ -137,12 +137,12 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 | `fct_shifts` | One row per player shift | Incremental |
 | `fct_player_game` | One row per player per game | Table; TOI, on-ice CF/CA, xGF/xGA, points |
 | `fct_team_game` | One row per team per game | Table; feeds standings and team trends |
-| `fct_scoring_changes` | One row per detected credit change | Built from `snap_scoring_summary` |
+| `fct_scoring_changes` | One row per detected credit change | Built from `snap_goal_credits` |
 
 ### Snapshots
 
 - `snap_player_team`: check strategy on roster data, captures trades, call-ups and waivers.
-- `snap_scoring_summary`: check strategy on goal scorer and assists, captures the league's after-the-fact credit changes.
+- `snap_goal_credits`: check strategy on goal scorer and assists (from `stg_nhl__goal_credits`), captures the league's after-the-fact credit changes.
 
 ### Macros
 
@@ -223,7 +223,7 @@ Done when a fresh clone can run `rink load --season ...` then `dbt build` with n
 
 - [ ] Ingest shifts, rosters and player bios
 - [ ] `int_shifts__cleaned` and `int_events__players_on_ice`, with an ADR on the time-boundary rule
-- [ ] Snapshots `snap_player_team` and `snap_scoring_summary`
+- [ ] Snapshots `snap_player_team` and `snap_goal_credits`
 - [ ] `dim_player` (SCD2), `fct_shifts`, `fct_player_game`, `fct_team_game`, `fct_scoring_changes`
 - [ ] Simple xG model in `int_shots__xg`, with the training notebook in `analyses/`
 - [ ] Nightly workflow live against MotherDuck
