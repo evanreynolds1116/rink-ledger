@@ -1,8 +1,8 @@
 # ADR 0001: Source endpoints as they actually are
 
 - **Date:** 2026-12-12
-- **Status:** Accepted for the endpoint and field findings. **Proposed** for the
-  scoring-summary source (decision 2), pending the project owner's call.
+- **Status:** Accepted. Decision 2 (scoring-credit source) accepted by the
+  project owner on 2026-12-12: play-by-play goal events (option B).
 
 ## Context
 
@@ -84,7 +84,7 @@ Field-level facts the models will depend on:
 - A game counts as finished when `gameState` is `FINAL` or `OFF`. The 7-day
   re-pull covers corrections made after `FINAL`.
 
-### 2. Scoring-summary source (proposed: needs a decision)
+### 2. Scoring-credit source (accepted: play-by-play)
 
 The plan sources `stg_nhl__scoring_summary`, and later `snap_scoring_summary`
 and `fct_scoring_changes`, from the boxscore. **The boxscore no longer has a
@@ -96,18 +96,24 @@ real sources exist:
 | A | New endpoint `v1/gamecenter/{id}/landing` → `summary.scoring[].goals[]` | Purpose-built summary; adds `strength`, `goalModifier`, `assists[]` and three stars; links to play-by-play on `eventId` (all 9 matched) | One more call per game (×7 re-pulls); a fourth raw game table; two sources for the same facts |
 | B | Goal events already in play-by-play | No new endpoint; credit is already there (`scoringPlayerId`, `assist1/2PlayerId`); the 7-day re-pull already keeps every version for the snapshot | `strength` and empty-net status must be derived from `situationCode` (needed for strength state anyway) |
 
-**Recommendation: B.** It keeps one source of truth for goals. Its open risk is
-whether the league's credit changes reach the play-by-play feed as well as the
-summary. That will show up in Phase 2 (`fct_scoring_changes`). If they don't,
-add A then; it is already captured as a fixture.
+**Decision: B.** Scoring credit comes from play-by-play goal events
+(`typeCode = 505`). This keeps one source of truth for goals and adds no
+endpoint. The open risk is whether the league's credit changes reach the
+play-by-play feed as well as the summary. Phase 2 (`fct_scoring_changes`) will
+show it. If they don't, revisit this ADR and add A; its response is already
+captured as a fixture (`landing_2026020510.json`), and a contract test checks
+that it still joins to play-by-play on `eventId`.
 
 ## Consequences
 
-- Rename the planned `stg_nhl__scoring_summary` once decision 2 is made: under
-  B it becomes a goal-credit model built from play-by-play; under A it stays,
-  sourced from `raw.landing`.
-- `docs/PLAN.md` still says "boxscore and scoring summary". Update it with the
-  decision rather than leaving the plan and this ADR out of step.
+- The planned `stg_nhl__scoring_summary` becomes **`stg_nhl__goal_credits`**:
+  one row per goal event (scorer, assists, goalie in net), unnested from the
+  latest play-by-play load. The planned `snap_scoring_summary` becomes
+  **`snap_goal_credits`**, a check-strategy snapshot on scorer and assists.
+  `fct_scoring_changes` keeps its name and reads from `snap_goal_credits`.
+- No `raw.landing` table and no extra call per game. The `landing` endpoint
+  stays out of `rink load`.
+- `docs/PLAN.md` is updated to match.
 - Not yet verified, and to check during the Phase 1 backfill: shootout events
   and how a shootout winner shows in the final score, playoff games
   (`gameType = 3`), and whether the 2023-24 seasons have the same shape.
