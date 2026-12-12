@@ -1,0 +1,48 @@
+[sqlfluff]
+templater = dbt
+dialect = duckdb
+max_line_length = 100
+# Jinja-heavy macros are linted through the models that call them.
+large_file_skip_byte_limit = 50000
+
+[sqlfluff:templater:dbt]
+project_dir = dbt
+profiles_dir = dbt
+profile = rink_ledger
+target = dev
+
+[sqlfluff:indentation]
+tab_space_size = 4
+indented_joins = false
+indented_using_on = true
+
+# CLAUDE.md: trailing commas.
+[sqlfluff:layout:type:comma]
+line_position = trailing
+
+# CLAUDE.md: lowercase keywords, functions, literals and identifiers.
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+# Always write `as` for aliases.
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit
+
+# Allow `group by 1, 2` - common and readable in dbt models.
+[sqlfluff:rules:ambiguous.column_references]
+group_by_and_order_by_style = implicit

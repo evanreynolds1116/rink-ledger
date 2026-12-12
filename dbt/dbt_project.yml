@@ -1,0 +1,41 @@
+name: rink_ledger
+version: "0.1.0"
+config-version: 2
+profile: rink_ledger
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets: ["target", "dbt_packages"]
+
+# Layer defaults. Individual models override these where the plan says so
+# (for example, incremental facts).
+models:
+  rink_ledger:
+    +persist_docs:
+      relation: true
+      columns: true
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      core:
+        +schema: core
+      hockey:
+        +schema: hockey
+
+seeds:
+  rink_ledger:
+    +schema: seeds
+
+snapshots:
+  rink_ledger:
+    +target_schema: snapshots
