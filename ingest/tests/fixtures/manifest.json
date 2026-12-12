@@ -1,0 +1,69 @@
+{
+  "captured_at": "2026-12-12T23:51:29+00:00",
+  "files": {
+    "schedule_2026-12-11.json": {
+      "endpoint": "schedule",
+      "requested_url": "https://api-web.nhle.com/v1/schedule/2026-12-11",
+      "final_url": "https://api-web.nhle.com/v1/schedule/2026-12-11",
+      "status": 200,
+      "bytes": 98932,
+      "sha256": "b0077bf418e2a0ffea3015be8111172cf3adb8d01798b7367b041077066114ba"
+    },
+    "play_by_play_2026020510.json": {
+      "endpoint": "play_by_play",
+      "requested_url": "https://api-web.nhle.com/v1/gamecenter/2026020510/play-by-play",
+      "final_url": "https://api-web.nhle.com/v1/gamecenter/2026020510/play-by-play",
+      "status": 200,
+      "bytes": 133434,
+      "sha256": "badd6908613cab6ca0ba07ddc7e1d1c12e53f63095be6a7e26211ae5cc7f6c78"
+    },
+    "boxscore_2026020510.json": {
+      "endpoint": "boxscore",
+      "requested_url": "https://api-web.nhle.com/v1/gamecenter/2026020510/boxscore",
+      "final_url": "https://api-web.nhle.com/v1/gamecenter/2026020510/boxscore",
+      "status": 200,
+      "bytes": 13274,
+      "sha256": "ea98a54fae939db7fa89dd9f0c1bf797d6b772d43cb0c8080c84ef3035d359cb"
+    },
+    "landing_2026020510.json": {
+      "endpoint": "landing",
+      "requested_url": "https://api-web.nhle.com/v1/gamecenter/2026020510/landing",
+      "final_url": "https://api-web.nhle.com/v1/gamecenter/2026020510/landing",
+      "status": 200,
+      "bytes": 16024,
+      "sha256": "8e465f136b5e4b950e5f87f31dfe67fd646ded2f29cb7d5d429b08b20b52ecf7"
+    },
+    "shifts_2026020510.json": {
+      "endpoint": "shifts",
+      "requested_url": "https://api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId=2026020510",
+      "final_url": "https://api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId=2026020510",
+      "status": 200,
+      "bytes": 280163,
+      "sha256": "60d592db9096b82e47a1216ed09f7f036a75776d99ce6ce774a80babf7b2e133"
+    },
+    "roster_DET_20262027.json": {
+      "endpoint": "roster",
+      "requested_url": "https://api-web.nhle.com/v1/roster/DET/20262027",
+      "final_url": "https://api-web.nhle.com/v1/roster/DET/20262027",
+      "status": 200,
+      "bytes": 10386,
+      "sha256": "5017d558e49819ec0883ad22a6e655992f8a8396ccec9f73b86723b8095a2819"
+    },
+    "standings_2026-12-11.json": {
+      "endpoint": "standings",
+      "requested_url": "https://api-web.nhle.com/v1/standings/2026-12-11",
+      "final_url": "https://api-web.nhle.com/v1/standings/2026-12-11",
+      "status": 200,
+      "bytes": 58565,
+      "sha256": "e560cd0cff79f63dc1952d8bf7680ac91e093b728a7db16f9ab8a71a02f70240"
+    },
+    "player_8478891.json": {
+      "endpoint": "player",
+      "requested_url": "https://api-web.nhle.com/v1/player/8478891/landing",
+      "final_url": "https://api-web.nhle.com/v1/player/8478891/landing",
+      "status": 200,
+      "bytes": 17670,
+      "sha256": "d28b5cacf7d0631432de3d9c03e8d39249d3049ec075a6385f3cecae6452bf6d"
+    }
+  }
+}

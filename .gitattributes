@@ -2,3 +2,5 @@
 * text=auto eol=lf
 *.json text eol=lf
 *.duckdb binary
+# Raw API responses are stored byte-for-byte; their SHA-256 is tested.
+ingest/tests/fixtures/** -text
