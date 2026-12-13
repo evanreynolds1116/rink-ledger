@@ -1,0 +1,56 @@
+# Runs on every pull request and on pushes to main.
+# Phase 0 scope: install everything, lint, test, and build the (empty) dbt
+# project. Later phases add, per docs/PLAN.md:
+#   - load fixture data into a fresh DuckDB before dbt build      (Phase 1)
+#   - dbt build --select state:modified+ against the prod manifest (Phase 1)
+#   - a summary comment on the PR                                  (Phase 1)
+#   - mf validate-configs for the semantic layer                   (Phase 3)
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RINK_DUCKDB_PATH: ${{ github.workspace }}/ci.duckdb
+      DBT_PROJECT_DIR: dbt
+      DBT_PROFILES_DIR: dbt
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install (from uv.lock, fails if the lock is stale)
+        run: uv sync --locked
+
+      - name: Ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Pytest (fixtures only, no network)
+        run: uv run pytest
+
+      - name: dbt deps
+        run: uv run dbt deps
+
+      # SQLFluff's dbt templater compiles the project, so it runs after deps.
+      - name: SQLFluff
+        run: uv run sqlfluff lint dbt/models
+
+      - name: dbt build
+        run: uv run dbt build
