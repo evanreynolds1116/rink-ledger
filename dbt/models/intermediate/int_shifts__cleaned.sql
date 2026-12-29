@@ -1,8 +1,14 @@
 {{ config(materialized='table') }}
 
-with shifts as (
+with charts as (
 
     select * from {{ ref('stg_nhl__shifts') }}
+
+),
+
+reports as (
+
+    select * from {{ ref('stg_nhl__shift_reports') }}
 
 ),
 
@@ -12,20 +18,75 @@ player_games as (
 
 ),
 
--- The latest second any of the player's earlier shifts in the period reached.
-ordered as (
+charted_games as (
+
+    select distinct game_id from charts
+
+),
+
+-- Reports have sweater numbers instead of player ids. They are used only for games the
+-- API has no chart for (ADR 0012).
+report_shifts as (
 
     select
-        shift_id,
+        reports.game_id,
+        player_games.player_id,
+        player_games.team_id,
+        reports.period_number,
+        reports.start_seconds,
+        reports.end_seconds,
+        reports._loaded_at
+    from reports
+    inner join player_games
+        on
+            reports.game_id = player_games.game_id
+            and reports.is_home = player_games.is_home
+            and reports.sweater_number = player_games.sweater_number
+    left join charted_games on reports.game_id = charted_games.game_id
+    where charted_games.game_id is null
+
+),
+
+shifts as (
+
+    select
         game_id,
         player_id,
         team_id,
         period_number,
         start_seconds,
         end_seconds,
+        'api' as shift_source,
+        _loaded_at
+    from charts
+    union all
+    select
+        game_id,
+        player_id,
+        team_id,
+        period_number,
+        start_seconds,
+        end_seconds,
+        'report' as shift_source,
+        _loaded_at
+    from report_shifts
+
+),
+
+-- The latest second any of the player's earlier shifts in the period reached.
+ordered as (
+
+    select
+        game_id,
+        player_id,
+        team_id,
+        period_number,
+        start_seconds,
+        end_seconds,
+        shift_source,
         max(end_seconds) over (
             partition by game_id, player_id, period_number
-            order by start_seconds, end_seconds, shift_id
+            order by start_seconds, end_seconds
             rows between unbounded preceding and 1 preceding
         ) as covered_until,
         _loaded_at
@@ -39,16 +100,16 @@ ordered as (
 numbered as (
 
     select
-        shift_id,
         game_id,
         player_id,
         team_id,
         period_number,
         start_seconds,
         end_seconds,
+        shift_source,
         sum(cast(coalesce(start_seconds >= covered_until, true) as integer)) over (
             partition by game_id, player_id, period_number
-            order by start_seconds, end_seconds, shift_id
+            order by start_seconds, end_seconds
         ) as shift_in_period,
         _loaded_at
     from ordered
@@ -63,7 +124,7 @@ merged as (
         team_id,
         period_number,
         shift_in_period,
-        min(shift_id) as shift_id,
+        any_value(shift_source) as shift_source,
         min(start_seconds) as start_seconds,
         max(end_seconds) as end_seconds,
         count(*) as charted_rows,
@@ -71,26 +132,46 @@ merged as (
     from numbered
     group by 1, 2, 3, 4, 5
 
+),
+
+numbered_in_game as (
+
+    select
+        game_id,
+        player_id,
+        team_id,
+        row_number() over (
+            partition by game_id, player_id
+            order by period_number, start_seconds
+        ) as shift_number,
+        period_number,
+        start_seconds,
+        end_seconds,
+        charted_rows,
+        shift_source,
+        _loaded_at
+    from merged
+
 )
 
 select
-    merged.shift_id,
-    merged.game_id,
-    merged.player_id,
-    merged.team_id,
+    numbered_in_game.game_id
+    || '-' || numbered_in_game.player_id
+    || '-' || numbered_in_game.shift_number as shift_id,
+    numbered_in_game.game_id,
+    numbered_in_game.player_id,
+    numbered_in_game.team_id,
     player_games.position_code = 'G' as is_goalie,
-    row_number() over (
-        partition by merged.game_id, merged.player_id
-        order by merged.period_number, merged.start_seconds
-    ) as shift_number,
-    merged.period_number,
-    merged.start_seconds,
-    merged.end_seconds,
-    merged.end_seconds - merged.start_seconds as duration_seconds,
-    merged.charted_rows,
-    merged._loaded_at
-from merged
+    numbered_in_game.shift_number,
+    numbered_in_game.period_number,
+    numbered_in_game.start_seconds,
+    numbered_in_game.end_seconds,
+    numbered_in_game.end_seconds - numbered_in_game.start_seconds as duration_seconds,
+    numbered_in_game.charted_rows,
+    numbered_in_game.shift_source,
+    numbered_in_game._loaded_at
+from numbered_in_game
 left join player_games
     on
-        merged.game_id = player_games.game_id
-        and merged.player_id = player_games.player_id
+        numbered_in_game.game_id = player_games.game_id
+        and numbered_in_game.player_id = player_games.player_id

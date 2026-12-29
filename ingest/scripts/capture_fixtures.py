@@ -21,6 +21,8 @@ from pathlib import Path
 
 import httpx
 
+from rink.endpoints import shift_reports
+
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 SECONDS_BETWEEN_REQUESTS = 1.0
 WEB = "https://api-web.nhle.com/v1"
@@ -53,6 +55,14 @@ def main() -> None:
         # Not in the original plan: holds the scoring summary. See ADR 0001.
         ("landing", f"landing_{g}.json", f"{WEB}/gamecenter/{g}/landing"),
         ("shifts", f"shifts_{g}.json", f"{STATS}/shiftcharts?cayenneExp=gameId={g}"),
+        *(
+            (
+                "shift_reports",
+                f"shift_report_{g}_{side}.html",
+                shift_reports.url(shift_reports.key(int(g), side)),
+            )
+            for side in shift_reports.SIDES
+        ),
         (
             "roster",
             f"roster_{args.team}_{args.season}.json",

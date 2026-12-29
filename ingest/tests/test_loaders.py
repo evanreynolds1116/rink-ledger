@@ -68,5 +68,5 @@ def test_known_player_ids_come_from_real_boxscores_and_rosters(con):
 
 def test_fixture_loader_fills_every_raw_table():
     with duckdb.connect(":memory:") as fresh:
-        assert load_fixtures(fresh) == dict.fromkeys(RAW_TABLES, 1)
+        assert load_fixtures(fresh) == dict.fromkeys(RAW_TABLES, 1) | {"shift_reports": 2}
         assert fresh.execute("select roster_key from raw.rosters").fetchone() == ("DET-20262027",)

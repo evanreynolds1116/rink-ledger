@@ -246,6 +246,39 @@ models:
       - name: duration_seconds
         description: Length as charted. Does not always equal end minus start.
 
+  - name: stg_nhl__shift_reports
+    description: >
+      Shifts from the league's shift report pages, for games the API has no chart for
+      (ADR 0012). Players are named by sweater number. Grain: one row per shift in a
+      report.
+    columns:
+      - name: report_shift_id
+        description: Primary key, `<game_id>-<side>-<sweater_number>-<shift_number>`.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: NHL game id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_nhl__games')
+                field: game_id
+      - name: is_home
+        description: Whether this is the home team's report.
+        data_tests: [not_null]
+      - name: sweater_number
+        description: The player's number in this game.
+        data_tests: [not_null]
+      - name: period_number
+        description: 1 to 3 in regulation, 4 and up in overtime.
+        data_tests: [not_null]
+      - name: start_seconds
+        description: Seconds into the period when the shift started.
+        data_tests: *period_clock
+      - name: end_seconds
+        description: Seconds into the period when the shift ended.
+        data_tests: *period_clock
+
   - name: stg_nhl__rosters
     description: >
       Who is on each team's roster in the latest pull. Current season only; not a

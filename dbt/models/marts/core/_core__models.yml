@@ -309,11 +309,11 @@ models:
   - name: fct_shifts
     description: >
       Player shifts, with repeated and overlapping chart rows merged (ADR 0009). Games
-      without a shift chart are missing. Loaded incrementally by replacing changed games
+      with no shift chart or report are missing. Loaded incrementally by replacing changed games
       (ADR 0007). Grain: one row per player shift.
     columns:
       - name: shift_id
-        description: Primary key.
+        description: Primary key, `<game_id>-<player_id>-<shift_number>`.
         data_tests: [unique, not_null]
       - name: game_id
         description: Game.
@@ -335,6 +335,9 @@ models:
         data_tests: [not_null]
       - name: shift_number
         description: The player's shift count in the game.
+        data_tests: [not_null]
+      - name: shift_source
+        description: api, or report where the API has no chart (ADR 0012).
         data_tests: [not_null]
       - name: game_start_seconds
         description: Seconds into the game when the shift started.

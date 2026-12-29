@@ -54,6 +54,8 @@ select
     (shifts.period_number - 1) * 1200 + shifts.start_seconds as game_start_seconds,
     shifts.duration_seconds,
 
+    shifts.shift_source,
+
     shifts._loaded_at
 from shifts
 inner join games on shifts.game_id = games.game_id

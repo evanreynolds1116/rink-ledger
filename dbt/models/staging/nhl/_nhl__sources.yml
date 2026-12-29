@@ -41,6 +41,13 @@ sources:
           no row (ADR 0008).
         columns: *raw_columns
 
+      - name: shift_reports
+        description: >
+          One row per team's shift report per version, keyed like `2026020154-home`. Only
+          for games without a shift chart. Holds the shifts picked out of a web page, not
+          the page itself (ADR 0012).
+        columns: *raw_columns
+
       - name: rosters
         description: >
           One row per team and season per version, keyed like `DET-20262027`. Current
