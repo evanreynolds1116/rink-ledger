@@ -1,7 +1,7 @@
 -- Plus/minus worked out from who was on the ice for each goal must equal the
 -- league's own. It leaves out goals by the team with more players, counting goalies,
--- and penalty shots. Charts have small errors, so a game fails only if more than four
--- skaters are off.
+-- and penalty shots. One goal credited to the wrong line can put 12 skaters off, so a
+-- game fails only if more than that are (ADR 0009).
 with player_games as (
 
     select * from {{ ref('fct_player_game') }}
@@ -67,4 +67,4 @@ where
     and player_games.has_shift_data
     and player_games.plus_minus != coalesce(on_ice_plus_minus.plus_minus, 0)
 group by 1
-having count(*) > 4
+having count(*) > 12

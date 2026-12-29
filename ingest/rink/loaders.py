@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-from typing import Literal
+import json
+from collections.abc import Sequence
+from typing import Any, Literal
 
 import duckdb
 
@@ -67,6 +69,16 @@ class RawStore:
             row[0]
             for row in self._con.execute(f"select distinct {key} from raw.{table}").fetchall()
         }
+
+    def latest_payloads(self, table: str, keys: Sequence[Key]) -> dict[Key, Any]:
+        """The newest version of each key, parsed. Ask for few keys: payloads are large."""
+        key, _ = RAW_TABLES[table]
+        rows = self._con.execute(
+            f"select {key}, payload from raw.{table} where list_contains(?, {key}) "
+            f"qualify row_number() over (partition by {key} order by _loaded_at desc) = 1",
+            [list(keys)],
+        ).fetchall()
+        return {row[0]: json.loads(row[1]) for row in rows}
 
     def known_player_ids(self) -> set[int]:
         """Everyone in a boxscore or on a roster."""

@@ -18,58 +18,95 @@ player_games as (
 
 ),
 
-charted_games as (
+-- Reports are loaded only for games whose chart is missing or wrong, so where both
+-- teams' reports are here, they are the better source (ADR 0012).
+report_games as (
 
-    select distinct game_id from charts
+    select game_id
+    from reports
+    group by 1
+    having count(distinct is_home) = 2
 
 ),
 
--- Reports have sweater numbers instead of player ids. They are used only for games the
--- API has no chart for (ADR 0012).
+-- Reports have sweater numbers instead of player ids.
 report_shifts as (
 
     select
         reports.game_id,
         player_games.player_id,
-        player_games.team_id,
         reports.period_number,
         reports.start_seconds,
         reports.end_seconds,
         reports._loaded_at
     from reports
+    inner join report_games on reports.game_id = report_games.game_id
     inner join player_games
         on
             reports.game_id = player_games.game_id
             and reports.is_home = player_games.is_home
             and reports.sweater_number = player_games.sweater_number
-    left join charted_games on reports.game_id = charted_games.game_id
-    where charted_games.game_id is null
 
 ),
 
-shifts as (
+chart_shifts as (
+
+    select
+        charts.game_id,
+        charts.player_id,
+        charts.period_number,
+        charts.start_seconds,
+        charts.end_seconds,
+        charts._loaded_at
+    from charts
+    left join report_games on charts.game_id = report_games.game_id
+    where report_games.game_id is null
+
+),
+
+combined as (
 
     select
         game_id,
         player_id,
-        team_id,
         period_number,
         start_seconds,
         end_seconds,
         'api' as shift_source,
         _loaded_at
-    from charts
+    from chart_shifts
     union all
     select
         game_id,
         player_id,
-        team_id,
         period_number,
         start_seconds,
         end_seconds,
         'report' as shift_source,
         _loaded_at
     from report_shifts
+
+),
+
+-- Leaves out anyone who did not dress. A chart can hold another game's players
+-- (ADR 0009).
+shifts as (
+
+    select
+        combined.game_id,
+        combined.player_id,
+        player_games.team_id,
+        player_games.position_code = 'G' as is_goalie,
+        combined.period_number,
+        combined.start_seconds,
+        combined.end_seconds,
+        combined.shift_source,
+        combined._loaded_at
+    from combined
+    inner join player_games
+        on
+            combined.game_id = player_games.game_id
+            and combined.player_id = player_games.player_id
 
 ),
 
@@ -80,6 +117,7 @@ ordered as (
         game_id,
         player_id,
         team_id,
+        is_goalie,
         period_number,
         start_seconds,
         end_seconds,
@@ -103,6 +141,7 @@ numbered as (
         game_id,
         player_id,
         team_id,
+        is_goalie,
         period_number,
         start_seconds,
         end_seconds,
@@ -122,6 +161,7 @@ merged as (
         game_id,
         player_id,
         team_id,
+        is_goalie,
         period_number,
         shift_in_period,
         any_value(shift_source) as shift_source,
@@ -130,7 +170,7 @@ merged as (
         count(*) as charted_rows,
         max(_loaded_at) as _loaded_at
     from numbered
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 3, 4, 5, 6
 
 ),
 
@@ -140,6 +180,7 @@ numbered_in_game as (
         game_id,
         player_id,
         team_id,
+        is_goalie,
         row_number() over (
             partition by game_id, player_id
             order by period_number, start_seconds
@@ -155,23 +196,17 @@ numbered_in_game as (
 )
 
 select
-    numbered_in_game.game_id
-    || '-' || numbered_in_game.player_id
-    || '-' || numbered_in_game.shift_number as shift_id,
-    numbered_in_game.game_id,
-    numbered_in_game.player_id,
-    numbered_in_game.team_id,
-    player_games.position_code = 'G' as is_goalie,
-    numbered_in_game.shift_number,
-    numbered_in_game.period_number,
-    numbered_in_game.start_seconds,
-    numbered_in_game.end_seconds,
-    numbered_in_game.end_seconds - numbered_in_game.start_seconds as duration_seconds,
-    numbered_in_game.charted_rows,
-    numbered_in_game.shift_source,
-    numbered_in_game._loaded_at
+    game_id || '-' || player_id || '-' || shift_number as shift_id,
+    game_id,
+    player_id,
+    team_id,
+    is_goalie,
+    shift_number,
+    period_number,
+    start_seconds,
+    end_seconds,
+    end_seconds - start_seconds as duration_seconds,
+    charted_rows,
+    shift_source,
+    _loaded_at
 from numbered_in_game
-left join player_games
-    on
-        numbered_in_game.game_id = player_games.game_id
-        and numbered_in_game.player_id = player_games.player_id

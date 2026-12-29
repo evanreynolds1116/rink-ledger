@@ -5,9 +5,11 @@ from __future__ import annotations
 import datetime as dt
 from collections import Counter
 from collections.abc import Callable, Sequence
+from itertools import batched
 from types import ModuleType
 from typing import Any
 
+from rink import chart_check
 from rink.client import ApiError, NhlClient
 from rink.endpoints import (
     NoData,
@@ -24,6 +26,7 @@ from rink.loaders import Key, RawStore
 
 REPULL_DAYS = 7
 MAX_CONSECUTIVE_FAILURES = 5
+CHARTS_PER_CHECK = 100
 GAME_ENDPOINTS = (play_by_play, boxscore, shifts)
 
 
@@ -100,16 +103,29 @@ class Loader:
         self._load_shift_reports(games, repull_from)
 
     def _load_shift_reports(self, games: dict[int, dt.date], repull_from: dt.date) -> None:
-        """Fall back to the league's web pages for games the API has no shifts for."""
-        without_shifts = games.keys() - self._store.loaded_keys(shifts.TABLE)
+        """Get the league's web pages for games whose shift chart is missing or wrong."""
         loaded = self._store.loaded_keys(shift_reports.TABLE)
+        charted = games.keys() & self._store.loaded_keys(shifts.TABLE)
+        needed = (games.keys() - charted) | self._games_with_bad_charts(sorted(charted))
         due = [
             (key, shift_reports)
-            for game_id in sorted(without_shifts)
+            for game_id in sorted(needed)
             for key in (shift_reports.key(game_id, side) for side in shift_reports.SIDES)
             if games[game_id] >= repull_from or key not in loaded
         ]
-        self._fetch_all(f"{len(without_shifts)} games without a shift chart", due)
+        self._fetch_all(f"{len(needed)} games with a missing or wrong shift chart", due)
+
+    def _games_with_bad_charts(self, game_ids: Sequence[int]) -> set[int]:
+        bad = set()
+        for batch in batched(game_ids, CHARTS_PER_CHECK):
+            charts = self._store.latest_payloads(shifts.TABLE, batch)
+            boxscores = self._store.latest_payloads(boxscore.TABLE, batch)
+            bad |= {
+                game_id
+                for game_id in charts.keys() & boxscores.keys()
+                if chart_check.disagrees(charts[game_id], boxscores[game_id])
+            }
+        return bad
 
     def _load_rosters(self, date: dt.date) -> None:
         table = self._fetch(standings, date)

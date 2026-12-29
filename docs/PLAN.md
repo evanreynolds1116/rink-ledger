@@ -47,7 +47,7 @@ The main source is the NHL's public but undocumented web API. It has no official
 | Play-by-play events, including goal scoring credit | `api-web.nhle.com/v1/gamecenter/{game_id}/play-by-play` | `raw.play_by_play` | Each final game once, then re-pull for 7 days |
 | Boxscore (player game stats; no scoring summary, see ADR 0001) | `api-web.nhle.com/v1/gamecenter/{game_id}/boxscore` | `raw.boxscore` | Same as play-by-play |
 | Shift charts | `api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId={game_id}` | `raw.shifts` | Same as play-by-play; some games have none (ADR 0008) |
-| Shift reports | `www.nhl.com/scores/htmlreports/{season}/TH{game}.HTM` (home) and `TV` (away) | `raw.shift_reports` | Only games without a shift chart (ADR 0012) |
+| Shift reports | `www.nhl.com/scores/htmlreports/{season}/TH{game}.HTM` (home) and `TV` (away) | `raw.shift_reports` | Only games whose shift chart is missing or wrong (ADR 0012) |
 | Team rosters | `api-web.nhle.com/v1/roster/{team}/{season}` | `raw.rosters` | Daily, all 32 teams, current season only (ADR 0008) |
 | Player bios | `api-web.nhle.com/v1/player/{player_id}/landing` | `raw.players` | New player IDs only |
 | Standings | `api-web.nhle.com/v1/standings/{date}` | `raw.standings` | Daily |
@@ -117,7 +117,7 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 | `int_events__enriched` | One row per game event | Adds game seconds elapsed, score state, strength state (5v5, PP, SH, EN), and coordinates normalized to one attacking direction |
 | `int_shifts__cleaned` | One row per player shift | Fixes overlapping and zero-length shifts; flags goalies |
 | `int_events__players_on_ice` | One row per event × skater on ice | Range join of event time to shift start/end. Document the boundary rule (a shift ending at the second of a faceoff) in an ADR |
-| `int_shots__features` | One row per unblocked shot | Distance, angle, shot type, rebound and rush, the inputs to xG (ADR 0014) |
+| `int_shots__features` | One row per unblocked shot | Distance, angle, shot type, rebound, quick follow-up and rush, the inputs to xG (ADR 0014) |
 | `int_shots__xg` | One row per unblocked shot | Simple, documented xG: logistic regression on distance, angle, shot type, rebound and rush flags, trained once in Python and applied in SQL from seeded coefficients |
 
 ### Marts: dimensions
@@ -223,7 +223,7 @@ Done when a fresh clone can run `rink load --season ...` then `dbt build` with n
 
 ### Phase 2: Shifts, players and history
 
-- [ ] Ingest shifts, rosters and player bios
+- [x] Ingest shifts, rosters and player bios
 - [x] `int_shifts__cleaned` and `int_events__players_on_ice`, with an ADR on the time-boundary rule
 - [x] Snapshots `snap_player_team` and `snap_goal_credits`
 - [x] `dim_player` (SCD2), `fct_shifts`, `fct_player_game`, `fct_team_game`, `fct_scoring_changes`

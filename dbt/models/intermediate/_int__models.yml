@@ -97,8 +97,8 @@ models:
   - name: int_shifts__cleaned
     description: >
       Shifts with repeated and overlapping rows merged, and goalies marked (ADR 0009).
-      Games the API has no chart for use the league's shift reports (ADR 0012). Grain:
-      one row per player shift.
+      Games whose API chart is missing or wrong use the league's shift reports (ADR 0012).
+      Grain: one row per player shift.
     columns:
       - name: shift_id
         description: Primary key, `<game_id>-<player_id>-<shift_number>`.
@@ -136,7 +136,7 @@ models:
       - name: charted_rows
         description: Rows merged into this shift. Nearly always 1.
       - name: shift_source
-        description: api, or report where the API has no chart (ADR 0012).
+        description: api, or report where the API's chart is missing or wrong (ADR 0012).
         data_tests:
           - accepted_values:
               arguments:
@@ -247,11 +247,14 @@ models:
                 values: [wrist, snap, slap, backhand, deflected, other]
       - name: seconds_since_previous
         description: Seconds since the event before it in the period.
+      - name: is_quick_follow_up
+        description: 0 or 1 second after an attempt by the same team. Rarely scores.
+        data_tests: [not_null]
       - name: is_rebound
-        description: Within 3 seconds of an attempt by the same team.
+        description: 2 to 4 seconds after an attempt by the same team.
         data_tests: [not_null]
       - name: is_rush
-        description: Within 4 seconds of play outside the offensive zone.
+        description: 5 to 10 seconds after play outside the offensive zone.
         data_tests: [not_null]
       - name: strength_category
         description: Strength in broad groups (ADR 0003). Not a model input.
@@ -270,22 +273,25 @@ unit_tests:
           - {event_id: dp, game_id: 1, period_number: 1, period_type: REG, sort_order: 3, period_seconds_elapsed: 13, event_type: delayed-penalty, event_owner_team_id: 20, x_coord_attacking: null, y_coord_attacking: null, shot_type: null, strength_category: even_strength, is_opponent_net_empty: false}
           - {event_id: rebound, game_id: 1, period_number: 1, period_type: REG, sort_order: 4, period_seconds_elapsed: 15, event_type: goal, event_owner_team_id: 10, x_coord_attacking: 89, y_coord_attacking: -10, shot_type: tip-in, strength_category: even_strength, is_opponent_net_empty: false}
           # The other team turns it over at x = 30 in its own attack, which is x = -30 for team 10.
-          - {event_id: t, game_id: 1, period_number: 1, period_type: REG, sort_order: 5, period_seconds_elapsed: 100, event_type: giveaway, event_owner_team_id: 20, x_coord_attacking: 30, y_coord_attacking: 5, shot_type: null, strength_category: even_strength, is_opponent_net_empty: false}
+          - {event_id: t, game_id: 1, period_number: 1, period_type: REG, sort_order: 5, period_seconds_elapsed: 98, event_type: giveaway, event_owner_team_id: 20, x_coord_attacking: 30, y_coord_attacking: 5, shot_type: null, strength_category: even_strength, is_opponent_net_empty: false}
           - {event_id: rush, game_id: 1, period_number: 1, period_type: REG, sort_order: 6, period_seconds_elapsed: 104, event_type: missed-shot, event_owner_team_id: 10, x_coord_attacking: 49, y_coord_attacking: 30, shot_type: bat, strength_category: even_strength, is_opponent_net_empty: false}
           # Too late to be a rebound, and at an empty net.
-          - {event_id: empty, game_id: 1, period_number: 1, period_type: REG, sort_order: 7, period_seconds_elapsed: 108, event_type: goal, event_owner_team_id: 10, x_coord_attacking: -11, y_coord_attacking: 0, shot_type: snap, strength_category: empty_net, is_opponent_net_empty: true}
+          - {event_id: empty, game_id: 1, period_number: 1, period_type: REG, sort_order: 7, period_seconds_elapsed: 110, event_type: goal, event_owner_team_id: 10, x_coord_attacking: -11, y_coord_attacking: 0, shot_type: snap, strength_category: empty_net, is_opponent_net_empty: true}
           # The opponent's shot just before does not make a rebound.
-          - {event_id: other_team, game_id: 1, period_number: 1, period_type: REG, sort_order: 8, period_seconds_elapsed: 110, event_type: shot-on-goal, event_owner_team_id: 20, x_coord_attacking: 59, y_coord_attacking: 40, shot_type: slap, strength_category: even_strength, is_opponent_net_empty: false}
+          - {event_id: other_team, game_id: 1, period_number: 1, period_type: REG, sort_order: 8, period_seconds_elapsed: 116, event_type: shot-on-goal, event_owner_team_id: 20, x_coord_attacking: 59, y_coord_attacking: 40, shot_type: slap, strength_category: even_strength, is_opponent_net_empty: false}
+          # One second later: a quick follow-up, not a rebound.
+          - {event_id: quick, game_id: 1, period_number: 1, period_type: REG, sort_order: 9, period_seconds_elapsed: 117, event_type: shot-on-goal, event_owner_team_id: 20, x_coord_attacking: 59, y_coord_attacking: 40, shot_type: slap, strength_category: even_strength, is_opponent_net_empty: false}
           # Blocked shots and shootouts are left out.
-          - {event_id: blocked, game_id: 1, period_number: 1, period_type: REG, sort_order: 9, period_seconds_elapsed: 200, event_type: blocked-shot, event_owner_team_id: 10, x_coord_attacking: 60, y_coord_attacking: 0, shot_type: wrist, strength_category: even_strength, is_opponent_net_empty: false}
-          - {event_id: shootout, game_id: 1, period_number: 1, period_type: SO, sort_order: 10, period_seconds_elapsed: 0, event_type: goal, event_owner_team_id: 10, x_coord_attacking: 80, y_coord_attacking: 0, shot_type: wrist, strength_category: shootout, is_opponent_net_empty: false}
+          - {event_id: blocked, game_id: 1, period_number: 1, period_type: REG, sort_order: 10, period_seconds_elapsed: 200, event_type: blocked-shot, event_owner_team_id: 10, x_coord_attacking: 60, y_coord_attacking: 0, shot_type: wrist, strength_category: even_strength, is_opponent_net_empty: false}
+          - {event_id: shootout, game_id: 1, period_number: 1, period_type: SO, sort_order: 11, period_seconds_elapsed: 0, event_type: goal, event_owner_team_id: 10, x_coord_attacking: 80, y_coord_attacking: 0, shot_type: wrist, strength_category: shootout, is_opponent_net_empty: false}
     expect:
       rows:
-        - {event_id: straight, is_goal: false, is_xg_eligible: true, distance_feet: 20, angle_degrees: 0, shot_type_group: wrist, is_rebound: false, is_rush: false}
-        - {event_id: rebound, is_goal: true, is_xg_eligible: true, distance_feet: 10, angle_degrees: 90, shot_type_group: deflected, is_rebound: true, is_rush: false}
-        - {event_id: rush, is_goal: false, is_xg_eligible: true, distance_feet: 50, angle_degrees: 36.86989764584402, shot_type_group: other, is_rebound: false, is_rush: true}
-        - {event_id: empty, is_goal: true, is_xg_eligible: false, distance_feet: 100, angle_degrees: 0, shot_type_group: snap, is_rebound: false, is_rush: false}
-        - {event_id: other_team, is_goal: false, is_xg_eligible: true, distance_feet: 50, angle_degrees: 53.13010235415598, shot_type_group: slap, is_rebound: false, is_rush: true}
+        - {event_id: straight, is_goal: false, is_xg_eligible: true, distance_feet: 20, angle_degrees: 0, shot_type_group: wrist, is_quick_follow_up: false, is_rebound: false, is_rush: false}
+        - {event_id: rebound, is_goal: true, is_xg_eligible: true, distance_feet: 10, angle_degrees: 90, shot_type_group: deflected, is_quick_follow_up: false, is_rebound: true, is_rush: false}
+        - {event_id: rush, is_goal: false, is_xg_eligible: true, distance_feet: 50, angle_degrees: 36.86989764584402, shot_type_group: other, is_quick_follow_up: false, is_rebound: false, is_rush: true}
+        - {event_id: empty, is_goal: true, is_xg_eligible: false, distance_feet: 100, angle_degrees: 0, shot_type_group: snap, is_quick_follow_up: false, is_rebound: false, is_rush: false}
+        - {event_id: other_team, is_goal: false, is_xg_eligible: true, distance_feet: 50, angle_degrees: 53.13010235415598, shot_type_group: slap, is_quick_follow_up: false, is_rebound: false, is_rush: true}
+        - {event_id: quick, is_goal: false, is_xg_eligible: true, distance_feet: 50, angle_degrees: 53.13010235415598, shot_type_group: slap, is_quick_follow_up: true, is_rebound: false, is_rush: false}
 
   - name: overlapping_shifts_are_merged
     model: int_shifts__cleaned
@@ -315,7 +321,7 @@ unit_tests:
         - {shift_id: 1-7-3, player_id: 7, is_goalie: false, shift_number: 3, period_number: 2, start_seconds: 0, end_seconds: 20, charted_rows: 1}
         - {shift_id: 1-9-1, player_id: 9, is_goalie: true, shift_number: 1, period_number: 1, start_seconds: 0, end_seconds: 1200, charted_rows: 1}
 
-  - name: shift_reports_are_used_only_without_a_chart
+  - name: shift_reports_replace_missing_or_wrong_charts
     model: int_shifts__cleaned
     given:
       - input: ref('stg_nhl__player_games')
@@ -324,19 +330,27 @@ unit_tests:
           - {game_id: 1, player_id: 7, team_id: 10, is_home: true, sweater_number: 9, position_code: C}
           - {game_id: 2, player_id: 7, team_id: 10, is_home: true, sweater_number: 9, position_code: C}
           - {game_id: 2, player_id: 8, team_id: 20, is_home: false, sweater_number: 9, position_code: G}
+          - {game_id: 3, player_id: 7, team_id: 10, is_home: true, sweater_number: 9, position_code: C}
       - input: ref('stg_nhl__shifts')
         rows:
-          - {game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 40}
+          - {game_id: 1, player_id: 7, period_number: 1, start_seconds: 0, end_seconds: 40}
+          # Did not dress for this game.
+          - {game_id: 1, player_id: 99, period_number: 1, start_seconds: 0, end_seconds: 40}
+          # A wrong chart. Both reports are here, so it is not used.
+          - {game_id: 2, player_id: 7, period_number: 1, start_seconds: 5, end_seconds: 45}
+          - {game_id: 3, player_id: 7, period_number: 1, start_seconds: 0, end_seconds: 50}
       - input: ref('stg_nhl__shift_reports')
         rows:
-          - {game_id: 1, is_home: true, sweater_number: 9, period_number: 1, start_seconds: 5, end_seconds: 45}
           - {game_id: 2, is_home: true, sweater_number: 9, period_number: 1, start_seconds: 0, end_seconds: 30}
           - {game_id: 2, is_home: false, sweater_number: 9, period_number: 1, start_seconds: 0, end_seconds: 1200}
+          # Only one team's report, so the chart is used.
+          - {game_id: 3, is_home: true, sweater_number: 9, period_number: 1, start_seconds: 0, end_seconds: 60}
     expect:
       rows:
         - {shift_id: 1-7-1, team_id: 10, is_goalie: false, end_seconds: 40, shift_source: api}
         - {shift_id: 2-7-1, team_id: 10, is_goalie: false, end_seconds: 30, shift_source: report}
         - {shift_id: 2-8-1, team_id: 20, is_goalie: true, end_seconds: 1200, shift_source: report}
+        - {shift_id: 3-7-1, team_id: 10, is_goalie: false, end_seconds: 50, shift_source: api}
 
   - name: faceoffs_count_players_coming_on_and_other_events_those_going_off
     model: int_events__players_on_ice

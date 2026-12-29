@@ -7,7 +7,8 @@ engineering: every design choice is written down in [docs/adr/](docs/adr/).
 **[Browse the models and lineage graph](https://evanreynolds1116.github.io/rink-ledger/)**
 (dbt docs, updated on every merge to `main`).
 
-> Status: Phase 1 (games, events and shots) is done. Next: shifts and players. See [docs/PLAN.md](docs/PLAN.md).
+> Status: Phase 1 (games, events and shots) is done. Phase 2 (shifts, players and expected
+> goals) is under way. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Stack
 

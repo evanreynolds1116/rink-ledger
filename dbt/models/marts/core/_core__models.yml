@@ -337,7 +337,7 @@ models:
         description: The player's shift count in the game.
         data_tests: [not_null]
       - name: shift_source
-        description: api, or report where the API has no chart (ADR 0012).
+        description: api, or report where the API's chart is missing or wrong (ADR 0012).
         data_tests: [not_null]
       - name: game_start_seconds
         description: Seconds into the game when the shift started.

@@ -1,6 +1,6 @@
 """Shift reports: the league's web page of each team's shifts in a game.
 
-Only used when the API has no shift chart (ADR 0012). There is one page per team, so
+Only used when the API's shift chart is missing or wrong (ADR 0012). There is one page per team, so
 a key names a game and a side, such as `2026020154-home`. Unlike the other endpoints
 this is HTML, so `to_json` picks the shifts out of the page before it is stored.
 """
