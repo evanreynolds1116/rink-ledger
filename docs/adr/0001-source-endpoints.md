@@ -122,4 +122,5 @@ that it still joins to play-by-play on `eventId`.
     must leave them out and add one for the winner.
   - Shootout games add event type 523 `shootout-complete`, and shootout goals
     have `situationCode` values such as `1010`.
-- Still to verify: what `situationCode` means (strength-state ADR).
+- What `situationCode` means is now confirmed: see ADR 0003. On blocked shots,
+  `zoneCode` is from the blocking team's side: see ADR 0004.

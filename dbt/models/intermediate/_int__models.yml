@@ -1,0 +1,153 @@
+version: 2
+
+models:
+  - name: int_events__enriched
+    description: >
+      Play-by-play events with game time, strength, score and coordinates worked
+      out. "Team" always means the team the event belongs to; those columns are
+      null for events that belong to no team. Rules are in ADR 0003 and ADR 0004.
+      Grain: one row per game event.
+    columns:
+      - name: event_id
+        description: Primary key, `<game_id>-<game_event_id>`.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: NHL game id.
+        data_tests: [not_null]
+      - name: is_home_event
+        description: Whether the event belongs to the home team. Null if it belongs to neither.
+      - name: opponent_team_id
+        description: The other team in the game.
+      - name: game_seconds_elapsed
+        description: Seconds since the opening faceoff. Shootout events are all 3900.
+        data_tests: [not_null]
+      - name: home_skaters
+        description: Home skaters on the ice, not counting the goalie.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 6
+      - name: away_skaters
+        description: Away skaters on the ice, not counting the goalie.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 6
+      - name: strength_state
+        description: >
+          Team skaters v opponent skaters, for example `5v4`. Ends in ` empty net` if
+          either goalie is out, so `5v5` always means both goalies are in.
+      - name: strength_category
+        description: Strength in broad groups, for filtering.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  [even_strength, power_play, short_handed, empty_net, penalty_shot, shootout]
+          - not_null:
+              config:
+                where: event_owner_team_id is not null
+      - name: is_opponent_net_empty
+        description: Whether the team is playing against an empty net.
+      - name: home_score_before
+        description: Home goals before this event, not counting shootout goals.
+        data_tests: [not_null]
+      - name: away_score_before
+        description: Away goals before this event, not counting shootout goals.
+        data_tests: [not_null]
+      - name: score_differential
+        description: Team goals minus opponent goals, before this event.
+      - name: score_state
+        description: Whether the team was leading, tied or trailing before this event.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [leading, tied, trailing]
+      - name: zone_code
+        description: >
+          O, D or N from the event team's side, except on blocked shots, where it is
+          from the blocking team's side (ADR 0004).
+      - name: x_coord_attacking
+        description: Feet from center ice, turned so the team attacks toward positive x.
+        data_tests:
+          - not_null:
+              config:
+                where: x_coord is not null
+      - name: y_coord_attacking
+        description: Feet from the middle of the rink, turned together with x.
+
+unit_tests:
+  - name: strength_is_labelled_from_the_event_teams_side
+    model: int_events__enriched
+    given:
+      - input: ref('stg_nhl__games')
+        rows: [{game_id: 1, home_team_id: 10, away_team_id: 20}]
+      - input: ref('stg_nhl__events')
+        rows:
+          - {event_id: even, game_id: 1, sort_order: 1, period_type: REG, event_owner_team_id: 10, situation_code: '1551'}
+          - {event_id: home_pp, game_id: 1, sort_order: 2, period_type: REG, event_owner_team_id: 10, situation_code: '1451'}
+          - {event_id: away_sh, game_id: 1, sort_order: 3, period_type: REG, event_owner_team_id: 20, situation_code: '1451'}
+          - {event_id: away_pulled, game_id: 1, sort_order: 4, period_type: REG, event_owner_team_id: 20, situation_code: '0651'}
+          - {event_id: home_at_empty, game_id: 1, sort_order: 5, period_type: REG, event_owner_team_id: 10, situation_code: '0651'}
+          - {event_id: five_each_no_goalie, game_id: 1, sort_order: 6, period_type: REG, event_owner_team_id: 10, situation_code: '1550'}
+          - {event_id: penalty_shot, game_id: 1, sort_order: 7, period_type: REG, event_owner_team_id: 10, situation_code: '1010'}
+          - {event_id: shootout, game_id: 1, sort_order: 8, period_type: SO, event_owner_team_id: 20, situation_code: '0101'}
+          - {event_id: no_team, game_id: 1, sort_order: 9, period_type: REG, event_owner_team_id: null, situation_code: '1551'}
+    expect:
+      rows:
+        - {event_id: even, strength_state: 5v5, strength_category: even_strength, is_opponent_net_empty: false}
+        - {event_id: home_pp, strength_state: 5v4, strength_category: power_play, is_opponent_net_empty: false}
+        - {event_id: away_sh, strength_state: 4v5, strength_category: short_handed, is_opponent_net_empty: false}
+        - {event_id: away_pulled, strength_state: 6v5 empty net, strength_category: empty_net, is_opponent_net_empty: false}
+        - {event_id: home_at_empty, strength_state: 5v6 empty net, strength_category: empty_net, is_opponent_net_empty: true}
+        - {event_id: five_each_no_goalie, strength_state: 5v5 empty net, strength_category: empty_net, is_opponent_net_empty: false}
+        - {event_id: penalty_shot, strength_state: penalty shot, strength_category: penalty_shot, is_opponent_net_empty: false}
+        - {event_id: shootout, strength_state: penalty shot, strength_category: shootout, is_opponent_net_empty: false}
+        - {event_id: no_team, strength_state: null, strength_category: null, is_opponent_net_empty: null}
+
+  - name: coordinates_always_attack_toward_positive_x
+    model: int_events__enriched
+    given:
+      - input: ref('stg_nhl__games')
+        rows: [{game_id: 1, home_team_id: 10, away_team_id: 20}]
+      - input: ref('stg_nhl__events')
+        rows:
+          - {event_id: home_left, game_id: 1, sort_order: 1, event_owner_team_id: 10, home_team_defending_side: left, x_coord: 80, y_coord: 5}
+          - {event_id: home_right, game_id: 1, sort_order: 2, event_owner_team_id: 10, home_team_defending_side: right, x_coord: -80, y_coord: 5}
+          - {event_id: away_left, game_id: 1, sort_order: 3, event_owner_team_id: 20, home_team_defending_side: left, x_coord: -80, y_coord: -5}
+          - {event_id: away_right, game_id: 1, sort_order: 4, event_owner_team_id: 20, home_team_defending_side: right, x_coord: 80, y_coord: -5}
+          - {event_id: no_team, game_id: 1, sort_order: 5, event_owner_team_id: null, home_team_defending_side: left, x_coord: 10, y_coord: 10}
+    expect:
+      rows:
+        - {event_id: home_left, x_coord_attacking: 80, y_coord_attacking: 5}
+        - {event_id: home_right, x_coord_attacking: 80, y_coord_attacking: -5}
+        - {event_id: away_left, x_coord_attacking: 80, y_coord_attacking: 5}
+        - {event_id: away_right, x_coord_attacking: 80, y_coord_attacking: -5}
+        - {event_id: no_team, x_coord_attacking: null, y_coord_attacking: null}
+
+  - name: score_and_clock_are_as_of_the_event
+    description: A goal counts only for later events, and a shootout goal never does.
+    model: int_events__enriched
+    given:
+      - input: ref('stg_nhl__games')
+        rows: [{game_id: 1, home_team_id: 10, away_team_id: 20}]
+      - input: ref('stg_nhl__events')
+        rows:
+          - {event_id: home_goal, game_id: 1, sort_order: 1, event_type: goal, event_owner_team_id: 10, period_number: 1, period_type: REG, period_seconds_elapsed: 100}
+          - {event_id: away_shot, game_id: 1, sort_order: 2, event_type: shot-on-goal, event_owner_team_id: 20, period_number: 2, period_type: REG, period_seconds_elapsed: 0}
+          - {event_id: away_goal, game_id: 1, sort_order: 3, event_type: goal, event_owner_team_id: 20, period_number: 3, period_type: REG, period_seconds_elapsed: 1200}
+          - {event_id: home_ot_shot, game_id: 1, sort_order: 4, event_type: shot-on-goal, event_owner_team_id: 10, period_number: 4, period_type: OT, period_seconds_elapsed: 30}
+          - {event_id: so_goal, game_id: 1, sort_order: 5, event_type: goal, event_owner_team_id: 10, period_number: 5, period_type: SO, period_seconds_elapsed: 0}
+          - {event_id: after_so_goal, game_id: 1, sort_order: 6, event_type: shot-on-goal, event_owner_team_id: 20, period_number: 5, period_type: SO, period_seconds_elapsed: 0}
+    expect:
+      rows:
+        - {event_id: home_goal, home_score_before: 0, away_score_before: 0, score_state: tied, game_seconds_elapsed: 100}
+        - {event_id: away_shot, home_score_before: 1, away_score_before: 0, score_state: trailing, game_seconds_elapsed: 1200}
+        - {event_id: away_goal, home_score_before: 1, away_score_before: 0, score_state: trailing, game_seconds_elapsed: 3600}
+        - {event_id: home_ot_shot, home_score_before: 1, away_score_before: 1, score_state: tied, game_seconds_elapsed: 3630}
+        - {event_id: so_goal, home_score_before: 1, away_score_before: 1, score_state: tied, game_seconds_elapsed: 3900}
+        - {event_id: after_so_goal, home_score_before: 1, away_score_before: 1, score_state: tied, game_seconds_elapsed: 3900}

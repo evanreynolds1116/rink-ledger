@@ -211,7 +211,7 @@ Done when CI passes on an empty project and every endpoint has a fixture.
 
 - [ ] Ingest schedule, play-by-play and boxscore for 2023-24 through 2025-26, plus the current season so far
 - [x] Staging models with source tests and freshness
-- [ ] `int_events__enriched` with the `strength_state` and `normalize_coords` macros and their unit tests
+- [x] `int_events__enriched` with the `strength_state` and `normalize_coords` macros and their unit tests
 - [ ] `dim_game`, `dim_team`, `dim_date`, `dim_event_type`
 - [ ] Incremental `fct_events` and `fct_shot_attempts`, with funnel stage
 - [ ] Singular test: event goals match boxscore scores

@@ -1,0 +1,34 @@
+# ADR 0004: Event coordinates, game clock and score state
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+
+## Context
+
+Raw coordinates are fixed to the rink, so a team's shots switch ends each period.
+Shot maps and xG need every team attacking the same way. Two fields could tell us
+the direction: `homeTeamDefendingSide`, or `zoneCode`.
+
+In 41 games, the two agreed on all 7,824 events outside the neutral zone, except
+blocked shots. There, `zoneCode` is from the **blocking** team's side, while the
+event belongs to the **shooting** team.
+
+## Decisions
+
+1. **Direction comes from `homeTeamDefendingSide`,** not `zoneCode`.
+   `x_coord_attacking` and `y_coord_attacking` turn the rink so the event's team
+   always attacks toward positive x. The net it shoots at is at x = 89. Both axes
+   flip together (a half turn), so left and right stay correct.
+2. **`game_seconds_elapsed`** counts from the opening faceoff, with 1,200 seconds
+   per period. Overtime starts at 3,600. The shootout has no clock, so its events
+   get 3,900, the end of a 5-minute overtime.
+3. **Score state is the score before the event,** from the event team's side. A
+   goal that breaks a tie happened while `tied`. The score is counted from earlier
+   goal events, because the API only gives it on goals. Shootout goals do not
+   change it.
+
+## Consequences
+
+- Do not use `zone_code` on blocked shots without allowing for whose side it is.
+- A singular test compares the turned coordinates with `zone_code` on all other
+  events, so a wrong rink side in the source shows up.
