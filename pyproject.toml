@@ -25,6 +25,13 @@ dbt = [
     "sqlfluff>=3.2",
     "sqlfluff-templater-dbt>=3.2",
 ]
+analysis = [
+    "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
+    "nbconvert>=7.18.0",
+    "pandas>=3.1.2",
+    "scikit-learn>=1.10.0",
+]
 
 [tool.uv]
 default-groups = ["dev", "dbt"]

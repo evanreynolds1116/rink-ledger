@@ -71,6 +71,14 @@ models:
       - name: shots_on_goal
         description: The player's own official shots on goal.
         data_tests: [not_null]
+      - name: xg
+        description: Expected goals from the player's own shots (ADR 0015).
+        data_tests: [not_null]
+      - name: goals_with_xg
+        description: >
+          The player's goals from shots that have an xG. Goals above expected is this
+          minus `xg`.
+        data_tests: [not_null]
       - name: plus_minus
         description: The league's own plus/minus. Null for goalies.
       - name: shots_against
@@ -93,6 +101,12 @@ models:
         description: The same without blocked shots (Fenwick for).
       - name: on_ice_shot_attempts_for_5v5
         description: Corsi for, at 5v5 with both goalies in.
+      - name: on_ice_xg_for
+        description: The team's expected goals while the skater was on the ice.
+        data_tests: *known_for_skaters
+      - name: on_ice_xg_against
+        description: The opponent's expected goals while the skater was on the ice.
+        data_tests: *known_for_skaters
 
   - name: fct_team_game
     description: >
@@ -137,6 +151,12 @@ models:
         data_tests: [not_null]
       - name: shot_attempts_for_5v5
         description: Corsi for, at 5v5 with both goalies in.
+        data_tests: [not_null]
+      - name: xg_for
+        description: Expected goals (ADR 0015).
+        data_tests: [not_null]
+      - name: goals_with_xg_for
+        description: Goals from shots that have an xG, to compare with `xg_for`.
         data_tests: [not_null]
       - name: power_play_goals_for
         description: Goals on the power play. Leaves out those into or with an empty net (ADR 0003).

@@ -35,3 +35,33 @@ seeds:
     columns:
       - name: event_type_id
         data_tests: [unique, not_null]
+
+  - name: xg_coefficients
+    description: >
+      The expected goals model (ADR 0015). Written by `dbt/analyses/xg_model.ipynb`; do
+      not edit by hand. After a change, run `dbt build --full-refresh`.
+    config:
+      column_types:
+        coefficient: double
+    columns:
+      - name: term
+        data_tests:
+          - unique
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - intercept
+                  - distance_feet
+                  - angle_degrees
+                  - is_snap
+                  - is_slap
+                  - is_backhand
+                  - is_deflected
+                  - is_other_type
+                  - is_rebound
+                  - is_quick_follow_up
+                  - is_rush
+                  - is_power_play
+      - name: coefficient
+        data_tests: [not_null]

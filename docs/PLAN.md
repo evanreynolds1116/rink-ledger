@@ -88,9 +88,9 @@ rink-ledger/
       semantic/             # semantic_models + metrics YAML
     snapshots/
     macros/
-    seeds/                  # rink zones, event type map, season dates
+    seeds/                  # teams, event type map, xG coefficients
     tests/                  # singular data tests
-    analyses/
+    analyses/               # xg_model.ipynb, which trains the xG model
   dashboard/                # Evidence.dev project
   docs/
     adr/                    # 0001-shot-attempt-grain.md, ...
@@ -108,7 +108,7 @@ The warehouse is a Kimball star schema. Every model's YAML states its grain in o
 
 ### Staging (views, one per raw table)
 
-Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__seasons`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__shift_reports` (fills gaps in the shift charts; ADR 0012), `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__player_games` (each player's boxscore line), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
+Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__seasons`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__shift_reports` (replaces missing or wrong shift charts; ADR 0012), `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__player_games` (each player's boxscore line), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
 
 ### Intermediate
 
@@ -118,7 +118,7 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 | `int_shifts__cleaned` | One row per player shift | Fixes overlapping and zero-length shifts; flags goalies |
 | `int_events__players_on_ice` | One row per event × skater on ice | Range join of event time to shift start/end. Document the boundary rule (a shift ending at the second of a faceoff) in an ADR |
 | `int_shots__features` | One row per unblocked shot | Distance, angle, shot type, rebound, quick follow-up and rush, the inputs to xG (ADR 0014) |
-| `int_shots__xg` | One row per unblocked shot | Simple, documented xG: logistic regression on distance, angle, shot type, rebound and rush flags, trained once in Python and applied in SQL from seeded coefficients |
+| `int_shots__xg` | One row per unblocked shot | Simple, documented xG: logistic regression on distance, angle, shot type, rebound, quick follow-up, rush and power play, trained once in Python and applied in SQL from seeded coefficients (ADR 0015) |
 
 ### Marts: dimensions
 
@@ -227,7 +227,7 @@ Done when a fresh clone can run `rink load --season ...` then `dbt build` with n
 - [x] `int_shifts__cleaned` and `int_events__players_on_ice`, with an ADR on the time-boundary rule
 - [x] Snapshots `snap_player_team` and `snap_goal_credits`
 - [x] `dim_player` (SCD2), `fct_shifts`, `fct_player_game`, `fct_team_game`, `fct_scoring_changes`
-- [ ] Simple xG model in `int_shots__xg`, with the training notebook in `analyses/`
+- [x] Simple xG model in `int_shots__xg`, with the training notebook in `analyses/`
 - [ ] Nightly workflow live against MotherDuck
 
 Done when a traded player's games attach to the right team on each date, and at least one real scoring change shows up in `fct_scoring_changes`.

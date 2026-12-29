@@ -28,6 +28,12 @@ event_types as (
 
     select * from {{ ref('dim_event_type') }}
 
+),
+
+expected_goals as (
+
+    select * from {{ ref('int_shots__xg') }}
+
 )
 
 select
@@ -82,10 +88,13 @@ select
     events.shot_type,
     events.x_coord_attacking,
     events.y_coord_attacking,
+    -- Null for blocked shots, and those the model does not cover (ADR 0014).
+    expected_goals.xg,
 
     events._loaded_at
 from events
 inner join event_types on events.event_type_id = event_types.event_type_id
+left join expected_goals on events.event_id = expected_goals.event_id
 {% if is_incremental() %}
     inner join watermark on events._loaded_at > watermark.loaded_through
 {% endif %}
