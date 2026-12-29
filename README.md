@@ -29,8 +29,8 @@ To use real data instead, delete `rink_ledger.duckdb` if you loaded the fixtures
 then load from the NHL API (about one request per second):
 
 ```sh
-uv run rink load --date 2026-12-28   # that day, plus a re-pull of the 7 days before it
-uv run rink load --season 20252026   # a full season: about 2,800 requests, 50 minutes or more
+uv run rink load --date 2026-12-28   # that day, the 7 days before it, and today's rosters
+uv run rink load --season 20252026   # a full season: about 4,200 requests, 75 minutes or more
 ```
 
 Building four seasons takes about 4 GB of free memory and under a minute.
@@ -38,7 +38,10 @@ Building four seasons takes about 4 GB of free memory and under a minute.
 A season load can be stopped and run again; it continues where it left off. Both
 commands write to `rink_ledger.duckdb`, or to `RINK_DUCKDB_PATH` if it is set. How
 raw data is versioned is explained in
-[docs/adr/0002-raw-load-rules.md](docs/adr/0002-raw-load-rules.md).
+[docs/adr/0002-raw-load-rules.md](docs/adr/0002-raw-load-rules.md). Rules for shifts,
+rosters and players are in
+[docs/adr/0008-shifts-rosters-and-players.md](docs/adr/0008-shifts-rosters-and-players.md).
+The first load also pulls a bio for every player it meets, one request each.
 
 ## Data source
 

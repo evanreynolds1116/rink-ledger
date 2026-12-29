@@ -38,6 +38,7 @@ packages = ["ingest/rink"]
 
 [tool.pytest.ini_options]
 testpaths = ["ingest/tests", ".github/scripts"]
+pythonpath = ["ingest/scripts"]
 
 [tool.ruff]
 line-length = 100

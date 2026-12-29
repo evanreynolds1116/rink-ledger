@@ -4,16 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-from rink.endpoints import WEB
+from rink.endpoints import WEB, GamePayload
 
 TABLE = "boxscore"
 
 
-class Payload(BaseModel):
-    id: int
-    gameState: str
+class Payload(GamePayload):
     playerByGameStats: dict[str, Any] = Field(min_length=1)
 
 

@@ -4,16 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-from rink.endpoints import WEB
+from rink.endpoints import WEB, GamePayload
 
 TABLE = "play_by_play"
 
 
-class Payload(BaseModel):
-    id: int
-    gameState: str
+class Payload(GamePayload):
     plays: list[Any] = Field(min_length=1)
 
 

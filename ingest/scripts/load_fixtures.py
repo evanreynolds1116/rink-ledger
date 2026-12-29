@@ -18,6 +18,24 @@ from rink.cli import DEFAULT_DATABASE
 from rink.loaders import RAW_TABLES, Key, RawStore
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+# Fixtures are named for one response, raw tables for many.
+TABLE_NAMES = {"roster": "rosters", "player": "players"}
+
+
+def fixture_key(table: str, name: str, payload: dict) -> Key:
+    match table:
+        case "schedule":
+            return dt.date.fromisoformat(payload["gameWeek"][0]["date"])
+        case "standings":
+            return dt.date.fromisoformat(payload["standings"][0]["date"])
+        case "shifts":
+            return payload["data"][0]["gameId"]
+        case "players":
+            return payload["playerId"]
+        case "rosters":  # roster_DET_20262027.json -> DET-20262027
+            return Path(name).stem.removeprefix("roster_").replace("_", "-")
+        case _:
+            return payload["id"]
 
 
 def load_fixtures(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
@@ -30,16 +48,11 @@ def load_fixtures(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
     added = dict.fromkeys(RAW_TABLES, 0)
     manifest = json.loads((FIXTURES / "manifest.json").read_text())
     for name, meta in manifest["files"].items():
-        table = meta["endpoint"]
+        table = TABLE_NAMES.get(meta["endpoint"], meta["endpoint"])
         if table not in RAW_TABLES:
             continue
         body = (FIXTURES / name).read_bytes()
-        key: Key
-        if table == "schedule":
-            key = dt.date.fromisoformat(json.loads(body)["gameWeek"][0]["date"])
-        else:
-            key = json.loads(body)["id"]
-        store.save(table, key, meta["requested_url"], body)
+        store.save(table, fixture_key(table, name, json.loads(body)), meta["requested_url"], body)
         added[table] += 1
     return added
 
