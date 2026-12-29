@@ -1,7 +1,8 @@
 # ADR 0005: Grain of the team dimension
 
 - **Date:** 2026-12-29
-- **Status:** Proposed. This changes the plan, which has one row per franchise.
+- **Status:** Accepted by the project owner on 2026-12-29. This changes the original
+  plan, which had one row per franchise.
 
 ## Context
 
@@ -21,7 +22,7 @@ The league treats Utah as a new franchise, not a continuation of Arizona. The ot
 
 | Option | For | Against |
 | --- | --- | --- |
-| One row per franchise (the plan) | Utah is one team across seasons | Every fact must first translate `team_id`; the 2024-25 name is lost |
+| One row per franchise (the original plan) | Utah is one team across seasons | Every fact must first translate `team_id`; the 2024-25 name is lost |
 | **One row per `team_id`, with its franchise** | Facts join directly; each season shows the name used then | A trend across seasons must group by franchise |
 
 ## Decision
