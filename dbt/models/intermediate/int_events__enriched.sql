@@ -1,3 +1,6 @@
+-- A table because its joins and window functions are costly to repeat for every test.
+{{ config(materialized='table') }}
+
 with events as (
 
     select * from {{ ref('stg_nhl__events') }}

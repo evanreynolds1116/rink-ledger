@@ -239,10 +239,15 @@ models:
         description: Counts toward Fenwick.
         data_tests: [not_null]
       - name: is_on_goal
-        description: A goal or a save.
+        description: A goal or a save. For shot totals, use is_official_shot_on_goal.
         data_tests: [not_null]
       - name: is_goal
         description: A goal.
+        data_tests: [not_null]
+      - name: is_official_shot_on_goal
+        description: >
+          Counted as a shot on goal in the boxscore. Leaves out shootouts, and the few
+          goals with no shot type (ADR 0006).
         data_tests: [not_null]
       - name: is_blocked_by_teammate
         description: Blocked by the shooter's own team. Counts toward Corsi (ADR 0006).
@@ -297,19 +302,23 @@ unit_tests:
           - {event_type_id: 502, is_shot_attempt: false, is_unblocked_attempt: false, is_on_goal: false, is_goal: false}
       - input: ref('fct_events')
         rows:
-          - {event_id: goal, event_type_id: 505, scoring_player_id: 7}
-          - {event_id: save, event_type_id: 506, shooting_player_id: 8}
-          - {event_id: miss, event_type_id: 507, shooting_player_id: 8, reason: wide-left}
+          - {event_id: goal, event_type_id: 505, scoring_player_id: 7, shot_type: wrist, period_type: REG}
+          - {event_id: untyped_goal, event_type_id: 505, scoring_player_id: 7, period_type: REG}
+          - {event_id: shootout_goal, event_type_id: 505, scoring_player_id: 7, shot_type: wrist, period_type: SO}
+          - {event_id: save, event_type_id: 506, shooting_player_id: 8, shot_type: wrist, period_type: REG}
+          - {event_id: miss, event_type_id: 507, shooting_player_id: 8, reason: wide-left, shot_type: wrist, period_type: REG}
           - {event_id: block, event_type_id: 508, shooting_player_id: 8, reason: blocked}
           - {event_id: teammate, event_type_id: 508, shooting_player_id: 8, reason: teammate-blocked}
           - {event_id: faceoff, event_type_id: 502}
     expect:
       rows:
-        - {event_id: goal, funnel_stage: goal, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null}
-        - {event_id: save, funnel_stage: saved, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null}
-        - {event_id: miss, funnel_stage: missed, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: wide-left}
-        - {event_id: block, funnel_stage: blocked, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null}
-        - {event_id: teammate, funnel_stage: blocked, shooter_player_id: 8, is_blocked_by_teammate: true, miss_reason: null}
+        - {event_id: goal, funnel_stage: goal, is_official_shot_on_goal: true, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null}
+        - {event_id: untyped_goal, funnel_stage: goal, is_official_shot_on_goal: false, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null}
+        - {event_id: shootout_goal, funnel_stage: goal, is_official_shot_on_goal: false, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null}
+        - {event_id: save, funnel_stage: saved, is_official_shot_on_goal: true, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null}
+        - {event_id: miss, funnel_stage: missed, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: wide-left}
+        - {event_id: block, funnel_stage: blocked, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null}
+        - {event_id: teammate, funnel_stage: blocked, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: true, miss_reason: null}
 
   - name: franchise_name_is_the_latest_team_name
     model: dim_team

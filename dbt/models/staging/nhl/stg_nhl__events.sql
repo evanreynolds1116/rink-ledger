@@ -1,3 +1,7 @@
+-- A table, not a view, so each game's JSON is parsed once per build. As a view, every
+-- model and test that reads it parses all of it again and runs out of memory.
+{{ config(materialized='table') }}
+
 with source as (
 
     select * from {{ source('nhl', 'play_by_play') }}
