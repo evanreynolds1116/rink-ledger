@@ -4,6 +4,9 @@ NHL play-by-play, shift and roster data turned into a tested Kimball warehouse
 with dbt, a semantic layer and a dashboard. A portfolio project for analytics
 engineering: every design choice is written down in [docs/adr/](docs/adr/).
 
+**[Browse the models and lineage graph](https://evanreynolds1116.github.io/rink-ledger/)**
+(dbt docs, updated on every merge to `main`).
+
 > Status: Phase 1 (games, events and shots) in progress. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Stack
