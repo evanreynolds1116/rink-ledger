@@ -1,7 +1,7 @@
 # ADR 0004: Event coordinates, game clock and score state
 
 - **Date:** 2026-12-29
-- **Status:** Accepted
+- **Status:** Accepted. Updated the same day after checking all four seasons.
 
 ## Context
 
@@ -30,5 +30,18 @@ event belongs to the **shooting** team.
 ## Consequences
 
 - Do not use `zone_code` on blocked shots without allowing for whose side it is.
-- A singular test compares the turned coordinates with `zone_code` on all other
-  events, so a wrong rink side in the source shows up.
+- A singular test compares the turned coordinates with `zone_code`, so a wrong rink
+  side in the source shows up.
+
+## Update: all four seasons
+
+In 4,817 games the rink side is never wrong for a whole period, so decision 1 stands.
+`zoneCode` is less reliable than the first 41 games suggested:
+
+- **Giveaways and takeaways in 2024-25:** 2,564 have a zone at the opposite end from
+  their coordinates, about 5% of that season's. Other seasons have 8.
+- **Shots:** 23 are mislabelled, never more than 3% of a period.
+
+We trust the coordinates. The test leaves out giveaways and takeaways, and fails a
+period only if at least two events and more than 10% disagree. Do not use `zone_code`
+for 2024-25 giveaways and takeaways.

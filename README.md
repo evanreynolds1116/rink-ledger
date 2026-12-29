@@ -7,7 +7,7 @@ engineering: every design choice is written down in [docs/adr/](docs/adr/).
 **[Browse the models and lineage graph](https://evanreynolds1116.github.io/rink-ledger/)**
 (dbt docs, updated on every merge to `main`).
 
-> Status: Phase 1 (games, events and shots) in progress. See [docs/PLAN.md](docs/PLAN.md).
+> Status: Phase 1 (games, events and shots) is done. Next: shifts and players. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Stack
 
@@ -32,6 +32,8 @@ then load from the NHL API (about one request per second):
 uv run rink load --date 2026-12-28   # that day, plus a re-pull of the 7 days before it
 uv run rink load --season 20252026   # a full season: about 2,800 requests, 50 minutes or more
 ```
+
+Building four seasons takes about 4 GB of free memory and under a minute.
 
 A season load can be stopped and run again; it continues where it left off. Both
 commands write to `rink_ledger.duckdb`, or to `RINK_DUCKDB_PATH` if it is set. How

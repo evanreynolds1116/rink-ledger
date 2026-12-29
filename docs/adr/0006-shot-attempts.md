@@ -1,7 +1,7 @@
 # ADR 0006: What counts as a shot attempt
 
 - **Date:** 2026-12-29
-- **Status:** Accepted
+- **Status:** Accepted. Updated the same day after checking all four seasons.
 
 ## Context
 
@@ -35,8 +35,21 @@ official totals.**
 - Shootout attempts are in `fct_shot_attempts` with `strength_category = 'shootout'`.
   Metrics must leave them out, as the plan's default filters do.
 
+- `is_official_shot_on_goal` marks the shots the boxscore counts (see below).
+
+## Update: goals that are not shots on goal
+
+In four seasons, 86 goals have no shot type. The boxscore counts each as a goal but
+not as a shot on goal: those 86 team-games were each one shot too high, and every
+other team-game matched. They are probably own goals, but the feed does not say.
+
+They stay `is_on_goal`, so each funnel stage still contains the next. The separate
+`is_official_shot_on_goal` leaves them out, along with shootout attempts, and equals
+the boxscore for every team in every game.
+
 ## Consequences
 
+- For shot totals and shooting percentage, use `is_official_shot_on_goal`.
 - Fenwick, shots on goal and goals are not affected by the teammate rule.
 - If official totals become available, compare them and revisit this.
 - A blocked shot's coordinates are where it was blocked, not where it was taken, so

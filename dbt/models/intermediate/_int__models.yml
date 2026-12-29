@@ -32,7 +32,10 @@ models:
       - name: home_skaters
         description: Home skaters on the ice, not counting the goalie.
         data_tests:
-          - not_null
+          # Seven games in 2023 have no situation code on their final `game-end` marker.
+          - not_null:
+              config:
+                where: event_type != 'game-end'
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
@@ -40,7 +43,10 @@ models:
       - name: away_skaters
         description: Away skaters on the ice, not counting the goalie.
         data_tests:
-          - not_null
+          # Seven games in 2023 have no situation code on their final `game-end` marker.
+          - not_null:
+              config:
+                where: event_type != 'game-end'
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0

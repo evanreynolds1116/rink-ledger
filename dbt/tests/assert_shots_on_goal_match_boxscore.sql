@@ -1,5 +1,5 @@
--- Shots on goal counted from fct_shot_attempts must equal the boxscore for each
--- team. Shootout attempts are not shots on goal.
+-- Official shots on goal counted from fct_shot_attempts must equal the boxscore for
+-- each team (ADR 0006).
 with attempts as (
 
     select * from {{ ref('fct_shot_attempts') }}
@@ -35,7 +35,7 @@ event_shots as (
         team_id,
         count(*) as shots_on_goal
     from attempts
-    where is_on_goal and period_type != 'SO'
+    where is_official_shot_on_goal
     group by 1, 2
 
 )

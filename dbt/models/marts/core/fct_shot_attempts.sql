@@ -56,6 +56,10 @@ select
     event_types.is_unblocked_attempt,
     event_types.is_on_goal,
     event_types.is_goal,
+    -- The boxscore counts no shot for a goal without a shot type, or in a shootout.
+    event_types.is_on_goal
+    and events.shot_type is not null
+    and events.period_type != 'SO' as is_official_shot_on_goal,
     not event_types.is_unblocked_attempt
     and coalesce(events.reason = 'teammate-blocked', false) as is_blocked_by_teammate,
     case when event_types.is_unblocked_attempt then events.reason end as miss_reason,
