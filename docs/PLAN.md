@@ -47,6 +47,7 @@ The main source is the NHL's public but undocumented web API. It has no official
 | Play-by-play events, including goal scoring credit | `api-web.nhle.com/v1/gamecenter/{game_id}/play-by-play` | `raw.play_by_play` | Each final game once, then re-pull for 7 days |
 | Boxscore (player game stats; no scoring summary, see ADR 0001) | `api-web.nhle.com/v1/gamecenter/{game_id}/boxscore` | `raw.boxscore` | Same as play-by-play |
 | Shift charts | `api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId={game_id}` | `raw.shifts` | Same as play-by-play; some games have none (ADR 0008) |
+| Shift reports | `www.nhl.com/scores/htmlreports/{season}/TH{game}.HTM` (home) and `TV` (away) | `raw.shift_reports` | Only games without a shift chart (ADR 0012) |
 | Team rosters | `api-web.nhle.com/v1/roster/{team}/{season}` | `raw.rosters` | Daily, all 32 teams, current season only (ADR 0008) |
 | Player bios | `api-web.nhle.com/v1/player/{player_id}/landing` | `raw.players` | New player IDs only |
 | Standings | `api-web.nhle.com/v1/standings/{date}` | `raw.standings` | Daily |
@@ -107,7 +108,7 @@ The warehouse is a Kimball star schema. Every model's YAML states its grain in o
 
 ### Staging (views, one per raw table)
 
-Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__seasons`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__player_games` (each player's boxscore line), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
+Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__seasons`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__shift_reports` (fills gaps in the shift charts; ADR 0012), `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__player_games` (each player's boxscore line), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
 
 ### Intermediate
 

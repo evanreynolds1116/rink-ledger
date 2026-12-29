@@ -1,4 +1,4 @@
-"""Decide what to load, then load it. Rules: docs/adr/0002-raw-load-rules.md and 0008."""
+"""Decide what to load, then load it. Rules: docs/adr/0002-raw-load-rules.md, 0008 and 0012."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from rink.endpoints import (
     players,
     rosters,
     schedule,
+    shift_reports,
     shifts,
     standings,
 )
@@ -96,6 +97,19 @@ class Loader:
             if played_on >= repull_from or game_id not in loaded[endpoint.TABLE]
         ]
         self._fetch_all(f"{len(games)} finished games", due)
+        self._load_shift_reports(games, repull_from)
+
+    def _load_shift_reports(self, games: dict[int, dt.date], repull_from: dt.date) -> None:
+        """Fall back to the league's web pages for games the API has no shifts for."""
+        without_shifts = games.keys() - self._store.loaded_keys(shifts.TABLE)
+        loaded = self._store.loaded_keys(shift_reports.TABLE)
+        due = [
+            (key, shift_reports)
+            for game_id in sorted(without_shifts)
+            for key in (shift_reports.key(game_id, side) for side in shift_reports.SIDES)
+            if games[game_id] >= repull_from or key not in loaded
+        ]
+        self._fetch_all(f"{len(without_shifts)} games without a shift chart", due)
 
     def _load_rosters(self, date: dt.date) -> None:
         table = self._fetch(standings, date)
@@ -129,17 +143,20 @@ class Loader:
         try:
             response = self._client.get(url)
             status, attempts = response.status, response.attempts
-            parsed = endpoint.Payload.model_validate_json(response.body)
+            body = response.body
+            if hasattr(endpoint, "to_json"):
+                body = endpoint.to_json(body)
+            parsed = endpoint.Payload.model_validate_json(body)
             parsed.check(key)
         except NoData as exc:
-            self._store.log(table, key, url, "empty", status, attempts, str(exc))
-            self.outcomes["empty"] += 1
-            self._failures_in_a_row = 0
-            self._report(f"  empty: {exc}")
+            self._record_empty(table, key, url, status, attempts, str(exc))
             return None
         except (ApiError, ValueError) as exc:  # pydantic's ValidationError is a ValueError
             if isinstance(exc, ApiError):
                 status, attempts = exc.status, exc.attempts
+                if status == 404 and getattr(endpoint, "MISSING_IS_EMPTY", False):
+                    self._record_empty(table, key, url, status, attempts, f"no {table} for {key}")
+                    return None
             self._store.log(table, key, url, "failed", status, attempts, str(exc)[:1000])
             self.outcomes["failed"] += 1
             self._failures_in_a_row += 1
@@ -148,8 +165,22 @@ class Loader:
                 raise LoadAborted(f"{MAX_CONSECUTIVE_FAILURES} failures in a row") from exc
             return None
 
-        outcome = self._store.save(table, key, url, response.body)
+        outcome = self._store.save(table, key, url, body)
         self._store.log(table, key, url, outcome, status, attempts)
         self.outcomes[outcome] += 1
         self._failures_in_a_row = 0
         return parsed
+
+    def _record_empty(
+        self,
+        table: str,
+        key: Key,
+        url: str,
+        status: int | None,
+        attempts: int | None,
+        reason: str,
+    ) -> None:
+        self._store.log(table, key, url, "empty", status, attempts, reason)
+        self.outcomes["empty"] += 1
+        self._failures_in_a_row = 0
+        self._report(f"  empty: {reason}")

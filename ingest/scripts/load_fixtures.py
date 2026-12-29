@@ -15,6 +15,7 @@ from pathlib import Path
 import duckdb
 
 from rink.cli import DEFAULT_DATABASE
+from rink.endpoints import shift_reports
 from rink.loaders import RAW_TABLES, Key, RawStore
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
@@ -34,6 +35,8 @@ def fixture_key(table: str, name: str, payload: dict) -> Key:
             return payload["playerId"]
         case "rosters":  # roster_DET_20262027.json -> DET-20262027
             return Path(name).stem.removeprefix("roster_").replace("_", "-")
+        case "shift_reports":  # shift_report_2026020510_home.html -> 2026020510-home
+            return Path(name).stem.removeprefix("shift_report_").replace("_", "-")
         case _:
             return payload["id"]
 
@@ -52,6 +55,8 @@ def load_fixtures(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
         if table not in RAW_TABLES:
             continue
         body = (FIXTURES / name).read_bytes()
+        if table == shift_reports.TABLE:
+            body = shift_reports.to_json(body)
         store.save(table, fixture_key(table, name, json.loads(body)), meta["requested_url"], body)
         added[table] += 1
     return added

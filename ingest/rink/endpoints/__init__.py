@@ -2,7 +2,8 @@
 
 The models here check a response and steer the load. They never reshape what is
 stored: raw tables keep the body exactly as received. `check` rejects a response
-that parses but is not what was asked for.
+that parses but is not what was asked for. The one exception is `shift_reports`, which
+is a web page and is turned into JSON first (ADR 0012).
 """
 
 from pydantic import BaseModel

@@ -64,6 +64,24 @@
       "status": 200,
       "bytes": 17670,
       "sha256": "d28b5cacf7d0631432de3d9c03e8d39249d3049ec075a6385f3cecae6452bf6d"
+    },
+    "shift_report_2026020510_home.html": {
+      "endpoint": "shift_reports",
+      "requested_url": "https://www.nhl.com/scores/htmlreports/20262027/TH020510.HTM",
+      "final_url": "https://www.nhl.com/scores/htmlreports/20262027/TH020510.HTM",
+      "status": 200,
+      "bytes": 217257,
+      "sha256": "198aaa321570df75baed554f8a1525b88c67aff28669c65eedc1b36caaa2b390",
+      "captured_at": "2026-12-29T20:32:50+00:00"
+    },
+    "shift_report_2026020510_away.html": {
+      "endpoint": "shift_reports",
+      "requested_url": "https://www.nhl.com/scores/htmlreports/20262027/TV020510.HTM",
+      "final_url": "https://www.nhl.com/scores/htmlreports/20262027/TV020510.HTM",
+      "status": 200,
+      "bytes": 234070,
+      "sha256": "4d2f49a241e9ac24a3610b387454d13507ebf12e684bd1b747ca96eeb813b7eb",
+      "captured_at": "2026-12-29T20:32:50+00:00"
     }
   }
 }

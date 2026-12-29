@@ -14,6 +14,16 @@ from rink.pipeline import LoadAborted, Loader
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TODAY = dt.date(2025, 12, 31)
+GAP = 2025020001  # a game the API may have no shift chart for
+
+
+def report_page(game_number: str) -> str:
+    cells = ["1", "1", "0:00 / 20:00", "0:30 / 19:30", "00:30", ""]
+    return (
+        f"<table><tr><td>Game {game_number}</td></tr><tr><td>Final</td></tr>"
+        "<tr><td>9 PLAYER, SOME</td></tr>"
+        f"<tr>{''.join(f'<td>{cell}</td>' for cell in cells)}</tr></table>"
+    )
 
 
 class FakeApi:
@@ -30,12 +40,16 @@ class FakeApi:
         path = request.url.path.removeprefix("/v1/")
         if path.endswith("/shiftcharts"):
             path = f"shifts/{request.url.params['cayenneExp'].removeprefix('gameId=')}"
+        if "/htmlreports/" in path:  # .../TH020001.HTM -> report/TH020001
+            path = f"report/{Path(path).stem}"
         self.requests.append(path)
         if path in self.overrides:
             return self.overrides[path]
         kind, key, *rest = path.split("/")
         if kind == "schedule":
             return httpx.Response(200, json=self.week(dt.date.fromisoformat(key)))
+        if kind == "report":
+            return httpx.Response(200, text=report_page(key[-4:]))
         return httpx.Response(200, json=self.body(kind, key, rest))
 
     def body(self, kind: str, key: str, rest: list[str]) -> dict:
@@ -234,8 +248,8 @@ def no_shifts() -> httpx.Response:
 
 
 def test_empty_shift_chart_is_not_a_failure_and_is_asked_for_again(con):
-    api = FakeApi({1: ("2025-10-07", 2, "OFF")})
-    api.overrides["shifts/1"] = no_shifts()
+    api = FakeApi({GAP: ("2025-10-07", 2, "OFF")})
+    api.overrides[f"shifts/{GAP}"] = no_shifts()
     first = loader(con, api)
     first.load_season("20252026")
     assert first.outcomes["empty"] == 1
@@ -245,13 +259,57 @@ def test_empty_shift_chart_is_not_a_failure_and_is_asked_for_again(con):
     api.overrides.clear()
     loader(con, api).load_season("20252026")
     assert api.game_requests == []
-    assert api.requested("shifts") == ["1"]
+    assert api.requested("shifts") == [str(GAP)]
     assert count(con, "shifts") == 1
 
 
+def test_reports_are_loaded_only_for_games_without_a_shift_chart(con):
+    api = FakeApi({GAP: ("2025-10-07", 2, "OFF"), GAP + 1: ("2025-10-08", 2, "OFF")})
+    api.overrides[f"shifts/{GAP}"] = no_shifts()
+    loader(con, api).load_season("20252026")
+    assert api.requested("report") == ["TH020001", "TV020001"]
+    [(payload,)] = con.execute(
+        "select payload from raw.shift_reports where report_key = ?", [f"{GAP}-home"]
+    ).fetchall()
+    [shift] = json.loads(payload)["shifts"]
+    assert (shift["sweaterNumber"], shift["startTime"], shift["endTime"]) == (9, "0:00", "0:30")
+
+    # The API is asked again, but the reports are not.
+    loader(con, api).load_season("20252026")
+    assert api.requested("shifts") == [str(GAP)]
+    assert api.requested("report") == []
+
+
+def test_missing_reports_are_empty_not_failed_and_never_stop_a_load(con):
+    games = range(GAP, GAP + 10)
+    api = FakeApi({i: ("2025-10-07", 2, "OFF") for i in games})
+    api.overrides = {f"shifts/{i}": no_shifts() for i in games}
+    api.overrides |= {
+        f"report/{prefix}{str(i)[4:]}": httpx.Response(404)
+        for i in games
+        for prefix in ("TH", "TV")
+    }
+    run = loader(con, api)
+    run.load_season("20252026")
+    assert run.outcomes["empty"] == 30
+    assert run.outcomes["failed"] == 0
+    assert count(con, "shift_reports") == 0
+
+
+def test_a_changed_report_page_is_never_stored(con):
+    api = FakeApi({GAP: ("2025-10-07", 2, "OFF")})
+    api.overrides[f"shifts/{GAP}"] = no_shifts()
+    api.overrides["report/TH020001"] = httpx.Response(200, text="<p>New design</p>")
+    run = loader(con, api)
+    run.load_season("20252026")
+    assert run.outcomes["failed"] == 1
+    assert count(con, "shift_reports") == 1  # the away page
+
+
 def test_empty_shift_charts_never_stop_a_load(con):
-    api = FakeApi({i: ("2025-10-07", 2, "OFF") for i in range(1, 11)})
-    api.overrides = {f"shifts/{i}": no_shifts() for i in range(1, 11)}
+    games = range(GAP, GAP + 10)
+    api = FakeApi({i: ("2025-10-07", 2, "OFF") for i in games})
+    api.overrides = {f"shifts/{i}": no_shifts() for i in games}
     run = loader(con, api)
     run.load_season("20252026")
     assert run.outcomes["empty"] == 10

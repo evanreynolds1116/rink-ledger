@@ -1,6 +1,6 @@
 """Write API responses into raw.* tables in DuckDB (or MotherDuck).
 
-Grain and versioning rules are in docs/adr/0002-raw-load-rules.md and 0008.
+Grain and versioning rules are in docs/adr/0002-raw-load-rules.md, 0008 and 0012.
 All timestamps are UTC.
 """
 
@@ -18,6 +18,7 @@ RAW_TABLES = {
     "play_by_play": ("game_id", "bigint"),
     "boxscore": ("game_id", "bigint"),
     "shifts": ("game_id", "bigint"),
+    "shift_reports": ("report_key", "varchar"),  # e.g. 2026020154-home
     "standings": ("standings_date", "date"),
     "rosters": ("roster_key", "varchar"),  # e.g. DET-20262027
     "players": ("player_id", "bigint"),

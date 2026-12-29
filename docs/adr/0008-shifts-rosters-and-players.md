@@ -34,7 +34,8 @@ distinct version, every request logged. Checked against the live API on 2026-12-
 
 ## Consequences
 
-- Some games will have no shifts, so no ice time and no players on ice. Models must
+- Some games have no shift chart. ADR 0012 adds the league's shift reports for them. A
+  game with neither has no shifts, so no ice time and no players on ice. Models must
   leave those games out of on-ice stats, not count them as zero.
 - Team history before the first roster pull cannot come from rosters. Play-by-play
   lists who dressed for each team in every game (`rosterSpots`), and shows Rantanen

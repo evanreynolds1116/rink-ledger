@@ -97,10 +97,11 @@ models:
   - name: int_shifts__cleaned
     description: >
       Shifts with repeated and overlapping rows merged, and goalies marked (ADR 0009).
-      Games without a shift chart are missing. Grain: one row per player shift.
+      Games the API has no chart for use the league's shift reports (ADR 0012). Grain:
+      one row per player shift.
     columns:
       - name: shift_id
-        description: Primary key. The lowest id of the chart rows merged into the shift.
+        description: Primary key, `<game_id>-<player_id>-<shift_number>`.
         data_tests: [unique, not_null]
       - name: game_id
         description: NHL game id.
@@ -133,7 +134,13 @@ models:
                 min_value: 1
                 max_value: 1200
       - name: charted_rows
-        description: Chart rows merged into this shift. Nearly always 1.
+        description: Rows merged into this shift. Nearly always 1.
+      - name: shift_source
+        description: api, or report where the API has no chart (ADR 0012).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [api, report]
 
   - name: int_events__players_on_ice
     description: >
@@ -200,21 +207,46 @@ unit_tests:
       - input: ref('stg_nhl__shifts')
         rows:
           # An exact repeat, then an overlap that runs longer.
-          - {shift_id: 1, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 40}
-          - {shift_id: 2, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 40}
-          - {shift_id: 3, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 30, end_seconds: 55}
+          - {game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 40}
+          - {game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 40}
+          - {game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 30, end_seconds: 55}
           # Only touches the last one, so it is a new shift.
-          - {shift_id: 4, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 55, end_seconds: 70}
+          - {game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 55, end_seconds: 70}
           # No length.
-          - {shift_id: 5, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 90, end_seconds: 90}
-          - {shift_id: 6, game_id: 1, player_id: 7, team_id: 10, period_number: 2, start_seconds: 0, end_seconds: 20}
-          - {shift_id: 7, game_id: 1, player_id: 9, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 1200}
+          - {game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 90, end_seconds: 90}
+          - {game_id: 1, player_id: 7, team_id: 10, period_number: 2, start_seconds: 0, end_seconds: 20}
+          - {game_id: 1, player_id: 9, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 1200}
+      - input: ref('stg_nhl__shift_reports')
+        rows: []
     expect:
       rows:
-        - {shift_id: 1, player_id: 7, is_goalie: false, shift_number: 1, period_number: 1, start_seconds: 0, end_seconds: 55, charted_rows: 3}
-        - {shift_id: 4, player_id: 7, is_goalie: false, shift_number: 2, period_number: 1, start_seconds: 55, end_seconds: 70, charted_rows: 1}
-        - {shift_id: 6, player_id: 7, is_goalie: false, shift_number: 3, period_number: 2, start_seconds: 0, end_seconds: 20, charted_rows: 1}
-        - {shift_id: 7, player_id: 9, is_goalie: true, shift_number: 1, period_number: 1, start_seconds: 0, end_seconds: 1200, charted_rows: 1}
+        - {shift_id: 1-7-1, player_id: 7, is_goalie: false, shift_number: 1, period_number: 1, start_seconds: 0, end_seconds: 55, charted_rows: 3}
+        - {shift_id: 1-7-2, player_id: 7, is_goalie: false, shift_number: 2, period_number: 1, start_seconds: 55, end_seconds: 70, charted_rows: 1}
+        - {shift_id: 1-7-3, player_id: 7, is_goalie: false, shift_number: 3, period_number: 2, start_seconds: 0, end_seconds: 20, charted_rows: 1}
+        - {shift_id: 1-9-1, player_id: 9, is_goalie: true, shift_number: 1, period_number: 1, start_seconds: 0, end_seconds: 1200, charted_rows: 1}
+
+  - name: shift_reports_are_used_only_without_a_chart
+    model: int_shifts__cleaned
+    given:
+      - input: ref('stg_nhl__player_games')
+        rows:
+          # Both teams have a number 9.
+          - {game_id: 1, player_id: 7, team_id: 10, is_home: true, sweater_number: 9, position_code: C}
+          - {game_id: 2, player_id: 7, team_id: 10, is_home: true, sweater_number: 9, position_code: C}
+          - {game_id: 2, player_id: 8, team_id: 20, is_home: false, sweater_number: 9, position_code: G}
+      - input: ref('stg_nhl__shifts')
+        rows:
+          - {game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 40}
+      - input: ref('stg_nhl__shift_reports')
+        rows:
+          - {game_id: 1, is_home: true, sweater_number: 9, period_number: 1, start_seconds: 5, end_seconds: 45}
+          - {game_id: 2, is_home: true, sweater_number: 9, period_number: 1, start_seconds: 0, end_seconds: 30}
+          - {game_id: 2, is_home: false, sweater_number: 9, period_number: 1, start_seconds: 0, end_seconds: 1200}
+    expect:
+      rows:
+        - {shift_id: 1-7-1, team_id: 10, is_goalie: false, end_seconds: 40, shift_source: api}
+        - {shift_id: 2-7-1, team_id: 10, is_goalie: false, end_seconds: 30, shift_source: report}
+        - {shift_id: 2-8-1, team_id: 20, is_goalie: true, end_seconds: 1200, shift_source: report}
 
   - name: faceoffs_count_players_coming_on_and_other_events_those_going_off
     model: int_events__players_on_ice
