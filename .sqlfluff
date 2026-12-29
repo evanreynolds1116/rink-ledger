@@ -2,6 +2,8 @@
 templater = dbt
 dialect = duckdb
 max_line_length = 100
+# ST06 wants plain columns before calculated ones. We group related columns instead.
+exclude_rules = ST06
 # Jinja-heavy macros are linted through the models that call them.
 large_file_skip_byte_limit = 50000
 

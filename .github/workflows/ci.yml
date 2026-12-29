@@ -1,7 +1,6 @@
 # Runs on every pull request and on pushes to main.
-# Phase 0 scope: install everything, lint, test, and build the (empty) dbt
-# project. Later phases add, per docs/PLAN.md:
-#   - load fixture data into a fresh DuckDB before dbt build      (Phase 1)
+# Installs everything, lints, tests, and builds the dbt project on one real
+# game from the saved fixtures. Still to come, per docs/PLAN.md:
 #   - dbt build --select state:modified+ against the prod manifest (Phase 1)
 #   - a summary comment on the PR                                  (Phase 1)
 #   - mf validate-configs for the semantic layer                   (Phase 3)
@@ -46,12 +45,16 @@ jobs:
       - name: Pytest (fixtures only, no network)
         run: uv run pytest
 
+      # Before dbt, so sources exist: unit tests read their column types.
+      - name: Load fixtures into a fresh DuckDB
+        run: uv run python ingest/scripts/load_fixtures.py
+
       - name: dbt deps
         run: uv run dbt deps
 
       # SQLFluff's dbt templater compiles the project, so it runs after deps.
       - name: SQLFluff
-        run: uv run sqlfluff lint dbt/models
+        run: uv run sqlfluff lint dbt/models dbt/tests
 
       - name: dbt build
         run: uv run dbt build

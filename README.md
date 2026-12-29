@@ -16,11 +16,14 @@ with httpx and pydantic, packaged with uv · SQLFluff · GitHub Actions.
 ```sh
 uv sync                              # Python, dbt and lint tooling
 uv run pytest                        # ingestion tests, fixtures only, no network
+uv run python ingest/scripts/load_fixtures.py   # one real game, no network
+uv run dbt deps --project-dir dbt --profiles-dir dbt
 uv run dbt build --project-dir dbt --profiles-dir dbt
-uv run sqlfluff lint dbt/models
+uv run sqlfluff lint dbt/models dbt/tests
 ```
 
-Load data from the NHL API (about one request per second):
+To use real data instead, delete `rink_ledger.duckdb` if you loaded the fixtures,
+then load from the NHL API (about one request per second):
 
 ```sh
 uv run rink load --date 2026-12-28   # that day, plus a re-pull of the 7 days before it

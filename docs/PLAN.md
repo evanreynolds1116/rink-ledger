@@ -107,7 +107,7 @@ The warehouse is a Kimball star schema. Every model's YAML states its grain in o
 
 ### Staging (views, one per raw table)
 
-Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
+Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
 
 ### Intermediate
 
@@ -201,16 +201,16 @@ Build in four phases. Each one ends in something that works on its own and could
 
 ### Phase 0: Scaffold and verify sources
 
-- [ ] Create the public GitHub repo rink-ledger, then the repo layout, uv project, dbt project, pre-commit, SQLFluff and `CLAUDE.md`
-- [ ] Hit each endpoint for one recent game; save responses as fixtures; note any field changes in `docs/adr/0001-source-endpoints.md`
-- [ ] Empty CI workflow that installs everything and runs green
+- [x] Create the public GitHub repo rink-ledger, then the repo layout, uv project, dbt project, pre-commit, SQLFluff and `CLAUDE.md`
+- [x] Hit each endpoint for one recent game; save responses as fixtures; note any field changes in `docs/adr/0001-source-endpoints.md`
+- [x] Empty CI workflow that installs everything and runs green
 
 Done when CI passes on an empty project and every endpoint has a fixture.
 
 ### Phase 1: Games, events and shots
 
 - [ ] Ingest schedule, play-by-play and boxscore for 2023-24 through 2025-26, plus the current season so far
-- [ ] Staging models with source tests and freshness
+- [x] Staging models with source tests and freshness
 - [ ] `int_events__enriched` with the `strength_state` and `normalize_coords` macros and their unit tests
 - [ ] `dim_game`, `dim_team`, `dim_date`, `dim_event_type`
 - [ ] Incremental `fct_events` and `fct_shot_attempts`, with funnel stage
