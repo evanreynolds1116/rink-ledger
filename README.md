@@ -44,6 +44,23 @@ rosters and players are in
 [docs/adr/0008-shifts-rosters-and-players.md](docs/adr/0008-shifts-rosters-and-players.md).
 The first load also pulls a bio for every player it meets, one request each.
 
+## The hosted copy
+
+[nightly.yml](.github/workflows/nightly.yml) updates a copy on MotherDuck every morning. It
+builds on GitHub's runner and pushes only if every test passes; the reasons are in
+[docs/adr/0016-nightly-run.md](docs/adr/0016-nightly-run.md). To set up your own, load and
+build locally first, then create a MotherDuck access token and:
+
+```sh
+export MOTHERDUCK_TOKEN=...          # only in your own terminal; never commit it
+uv run rink push all                 # the first copy: raw data, snapshots, finished tables
+gh secret set MOTHERDUCK_TOKEN       # asks for the token, so the workflow can use it
+gh workflow run nightly.yml          # try it now instead of waiting for the morning
+```
+
+After that, the hosted copy has the lasting history. To work on it locally, move
+`rink_ledger.duckdb` away and run `uv run rink pull`, then `dbt build`.
+
 ## Data source
 
 The NHL's public, undocumented web API (`api-web.nhle.com`, `api.nhle.com/stats`).
