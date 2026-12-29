@@ -107,7 +107,7 @@ The warehouse is a Kimball star schema. Every model's YAML states its grain in o
 
 ### Staging (views, one per raw table)
 
-Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__seasons`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
+Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__seasons`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__player_games` (each player's boxscore line), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
 
 ### Intermediate
 
@@ -222,7 +222,7 @@ Done when a fresh clone can run `rink load --season ...` then `dbt build` with n
 ### Phase 2: Shifts, players and history
 
 - [ ] Ingest shifts, rosters and player bios
-- [ ] `int_shifts__cleaned` and `int_events__players_on_ice`, with an ADR on the time-boundary rule
+- [x] `int_shifts__cleaned` and `int_events__players_on_ice`, with an ADR on the time-boundary rule
 - [ ] Snapshots `snap_player_team` and `snap_goal_credits`
 - [ ] `dim_player` (SCD2), `fct_shifts`, `fct_player_game`, `fct_team_game`, `fct_scoring_changes`
 - [ ] Simple xG model in `int_shots__xg`, with the training notebook in `analyses/`
