@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from rink.endpoints import boxscore, play_by_play, schedule
+
 FIXTURES = Path(__file__).parent / "fixtures"
 MANIFEST = json.loads((FIXTURES / "manifest.json").read_text())
 
@@ -124,3 +126,11 @@ def test_standings_one_row_per_team():
     assert len(rows) == 32
     for field in ("teamAbbrev", "conferenceName", "divisionName", "date", "seasonId"):
         assert field in rows[0]
+
+
+def test_loader_models_accept_the_real_responses():
+    week = schedule.Schedule.model_validate(load("schedule"))
+    loadable = {game.id for day in week.gameWeek for game in day.games if game.is_loadable}
+    assert 2026020510 in loadable
+    assert play_by_play.Payload.model_validate(load("play_by_play")).id == 2026020510
+    assert boxscore.Payload.model_validate(load("boxscore")).id == 2026020510

@@ -1,0 +1,107 @@
+"""Write API responses into raw.* tables in DuckDB (or MotherDuck).
+
+Grain and versioning rules are in docs/adr/0002-raw-load-rules.md.
+All timestamps are UTC.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+from typing import Literal
+
+import duckdb
+
+# Raw table -> (key column, key type).
+RAW_TABLES = {
+    "schedule": ("schedule_start_date", "date"),
+    "play_by_play": ("game_id", "bigint"),
+    "boxscore": ("game_id", "bigint"),
+}
+
+Key = int | dt.date
+Outcome = Literal["inserted", "unchanged", "failed"]
+
+
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.UTC).replace(tzinfo=None)
+
+
+class RawStore:
+    def __init__(self, con: duckdb.DuckDBPyConnection, run_id: str):
+        self._con = con
+        self._run_id = run_id
+        con.execute("create schema if not exists raw")
+        for table, (key, key_type) in RAW_TABLES.items():
+            con.execute(f"""
+                create table if not exists raw.{table} (
+                    {key} {key_type} not null,
+                    payload json not null,
+                    _payload_hash varchar not null,
+                    _source_url varchar not null,
+                    _loaded_at timestamp not null
+                )
+            """)
+        con.execute("""
+            create table if not exists raw._load_log (
+                run_id varchar not null,
+                endpoint varchar not null,
+                entity_key varchar not null,
+                source_url varchar not null,
+                outcome varchar not null,
+                http_status integer,
+                attempts integer,
+                error varchar,
+                logged_at timestamp not null
+            )
+        """)
+
+    def loaded_keys(self, table: str) -> set[Key]:
+        key, _ = RAW_TABLES[table]
+        return {
+            row[0]
+            for row in self._con.execute(f"select distinct {key} from raw.{table}").fetchall()
+        }
+
+    def save(self, table: str, key_value: Key, url: str, body: bytes) -> Outcome:
+        """Insert a new version, unless it matches the latest one already stored."""
+        key, _ = RAW_TABLES[table]
+        payload_hash = hashlib.sha256(body).hexdigest()
+        latest = self._con.execute(
+            f"select _payload_hash from raw.{table} where {key} = ? "
+            "order by _loaded_at desc limit 1",
+            [key_value],
+        ).fetchone()
+        if latest and latest[0] == payload_hash:
+            return "unchanged"
+        self._con.execute(
+            f"insert into raw.{table} ({key}, payload, _payload_hash, _source_url, _loaded_at) "
+            "values (?, ?, ?, ?, ?)",
+            [key_value, body.decode("utf-8"), payload_hash, url, utc_now()],
+        )
+        return "inserted"
+
+    def log(
+        self,
+        endpoint: str,
+        key_value: Key,
+        url: str,
+        outcome: Outcome,
+        http_status: int | None,
+        attempts: int | None,
+        error: str | None = None,
+    ) -> None:
+        self._con.execute(
+            "insert into raw._load_log values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                self._run_id,
+                endpoint,
+                str(key_value),
+                url,
+                outcome,
+                http_status,
+                attempts,
+                error,
+                utc_now(),
+            ],
+        )

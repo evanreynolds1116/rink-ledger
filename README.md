@@ -4,7 +4,7 @@ NHL play-by-play, shift and roster data turned into a tested Kimball warehouse
 with dbt, a semantic layer and a dashboard. A portfolio project for analytics
 engineering: every design choice is written down in [docs/adr/](docs/adr/).
 
-> Status: Phase 0 (scaffold and source verification). See [docs/PLAN.md](docs/PLAN.md).
+> Status: Phase 1 (games, events and shots) in progress. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Stack
 
@@ -20,7 +20,17 @@ uv run dbt build --project-dir dbt --profiles-dir dbt
 uv run sqlfluff lint dbt/models
 ```
 
-`rink load --season 20252026` arrives in Phase 1.
+Load data from the NHL API (about one request per second):
+
+```sh
+uv run rink load --date 2026-12-28   # that day, plus a re-pull of the 7 days before it
+uv run rink load --season 20252026   # a full season: about 2,800 requests, 50 minutes or more
+```
+
+A season load can be stopped and run again; it continues where it left off. Both
+commands write to `rink_ledger.duckdb`, or to `RINK_DUCKDB_PATH` if it is set. How
+raw data is versioned is explained in
+[docs/adr/0002-raw-load-rules.md](docs/adr/0002-raw-load-rules.md).
 
 ## Data source
 

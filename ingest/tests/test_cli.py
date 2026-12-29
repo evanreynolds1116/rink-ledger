@@ -2,7 +2,7 @@ import datetime as dt
 
 import pytest
 
-from rink.cli import build_parser
+from rink.cli import build_parser, main
 
 
 def parse(*argv: str):
@@ -31,3 +31,8 @@ def test_season_and_date_are_mutually_exclusive():
 def test_load_needs_a_target():
     with pytest.raises(SystemExit):
         parse("load")
+
+
+def test_backfill_with_date_is_refused():
+    with pytest.raises(SystemExit):
+        main(["load", "--date", "2026-12-11", "--backfill"])
