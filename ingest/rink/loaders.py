@@ -1,6 +1,6 @@
 """Write API responses into raw.* tables in DuckDB (or MotherDuck).
 
-Grain and versioning rules are in docs/adr/0002-raw-load-rules.md.
+Grain and versioning rules are in docs/adr/0002-raw-load-rules.md and 0008.
 All timestamps are UTC.
 """
 
@@ -17,10 +17,14 @@ RAW_TABLES = {
     "schedule": ("schedule_start_date", "date"),
     "play_by_play": ("game_id", "bigint"),
     "boxscore": ("game_id", "bigint"),
+    "shifts": ("game_id", "bigint"),
+    "standings": ("standings_date", "date"),
+    "rosters": ("roster_key", "varchar"),  # e.g. DET-20262027
+    "players": ("player_id", "bigint"),
 }
 
-Key = int | dt.date
-Outcome = Literal["inserted", "unchanged", "failed"]
+Key = int | str | dt.date
+Outcome = Literal["inserted", "unchanged", "empty", "failed"]
 
 
 def utc_now() -> dt.datetime:
@@ -62,6 +66,17 @@ class RawStore:
             row[0]
             for row in self._con.execute(f"select distinct {key} from raw.{table}").fetchall()
         }
+
+    def known_player_ids(self) -> set[int]:
+        """Everyone in a boxscore or on a roster."""
+        rows = self._con.execute("""
+            select unnest(
+                json_extract(payload, '$.playerByGameStats.*.*[*].playerId')::bigint[]
+            ) from raw.boxscore
+            union
+            select unnest(json_extract(payload, '$.*[*].id')::bigint[]) from raw.rosters
+        """).fetchall()
+        return {row[0] for row in rows}
 
     def save(self, table: str, key_value: Key, url: str, body: bytes) -> Outcome:
         """Insert a new version, unless it matches the latest one already stored."""

@@ -46,8 +46,8 @@ The main source is the NHL's public but undocumented web API. It has no official
 | Schedule and game IDs | `api-web.nhle.com/v1/schedule/{date}` | `raw.schedule` | Daily; each call returns 7 days, so backfills step a week at a time |
 | Play-by-play events, including goal scoring credit | `api-web.nhle.com/v1/gamecenter/{game_id}/play-by-play` | `raw.play_by_play` | Each final game once, then re-pull for 7 days |
 | Boxscore (player game stats; no scoring summary, see ADR 0001) | `api-web.nhle.com/v1/gamecenter/{game_id}/boxscore` | `raw.boxscore` | Same as play-by-play |
-| Shift charts | `api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId={game_id}` | `raw.shifts` | Same as play-by-play |
-| Team rosters | `api-web.nhle.com/v1/roster/{team}/{season}` | `raw.rosters` | Daily, all 32 teams |
+| Shift charts | `api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId={game_id}` | `raw.shifts` | Same as play-by-play; some games have none (ADR 0008) |
+| Team rosters | `api-web.nhle.com/v1/roster/{team}/{season}` | `raw.rosters` | Daily, all 32 teams, current season only (ADR 0008) |
 | Player bios | `api-web.nhle.com/v1/player/{player_id}/landing` | `raw.players` | New player IDs only |
 | Standings | `api-web.nhle.com/v1/standings/{date}` | `raw.standings` | Daily |
 

@@ -1,20 +1,29 @@
-"""Decide what to load, then load it. Rules: docs/adr/0002-raw-load-rules.md."""
+"""Decide what to load, then load it. Rules: docs/adr/0002-raw-load-rules.md and 0008."""
 
 from __future__ import annotations
 
 import datetime as dt
 from collections import Counter
-from collections.abc import Callable
-
-from pydantic import BaseModel
+from collections.abc import Callable, Sequence
+from types import ModuleType
+from typing import Any
 
 from rink.client import ApiError, NhlClient
-from rink.endpoints import FINISHED_STATES, boxscore, play_by_play, schedule
+from rink.endpoints import (
+    NoData,
+    boxscore,
+    play_by_play,
+    players,
+    rosters,
+    schedule,
+    shifts,
+    standings,
+)
 from rink.loaders import Key, RawStore
 
 REPULL_DAYS = 7
 MAX_CONSECUTIVE_FAILURES = 5
-GAME_ENDPOINTS = (play_by_play, boxscore)
+GAME_ENDPOINTS = (play_by_play, boxscore, shifts)
 
 
 class LoadAborted(Exception):
@@ -60,9 +69,10 @@ class Loader:
 
         repull_from = self._today - dt.timedelta(days=REPULL_DAYS)
         self._load_games(games, repull_from=dt.date.min if backfill else repull_from)
+        self._load_new_players()
 
     def load_date(self, date: dt.date) -> None:
-        """Load a date's games and pull the 7 days before it again."""
+        """Load a date's games, pull the 7 days before it again, and update rosters."""
         first_day = date - dt.timedelta(days=REPULL_DAYS)
         games = {
             game.id: day.date
@@ -72,6 +82,10 @@ class Loader:
             if game.is_loadable and first_day <= day.date <= date
         }
         self._load_games(games, repull_from=first_day)
+        # Rosters are always today's, so an old date must not store them.
+        if date >= self._today - dt.timedelta(days=REPULL_DAYS):
+            self._load_rosters(date)
+        self._load_new_players()
 
     def _load_games(self, games: dict[int, dt.date], repull_from: dt.date) -> None:
         loaded = {e.TABLE: self._store.loaded_keys(e.TABLE) for e in GAME_ENDPOINTS}
@@ -81,28 +95,48 @@ class Loader:
             for endpoint in GAME_ENDPOINTS
             if played_on >= repull_from or game_id not in loaded[endpoint.TABLE]
         ]
-        self._report(f"{len(games)} finished games in range, {len(due)} requests to make")
-        for done, (game_id, endpoint) in enumerate(due, start=1):
-            self._fetch(endpoint.TABLE, game_id, endpoint.url(game_id), endpoint.Payload)
+        self._fetch_all(f"{len(games)} finished games", due)
+
+    def _load_rosters(self, date: dt.date) -> None:
+        table = self._fetch(standings, date)
+        if table is None:
+            return
+        keys = sorted(rosters.key(t.teamAbbrev.default, t.seasonId) for t in table.standings)
+        self._fetch_all(f"{len(keys)} rosters", [(key, rosters) for key in keys])
+
+    def _load_new_players(self) -> None:
+        new = sorted(self._store.known_player_ids() - self._store.loaded_keys(players.TABLE))
+        self._fetch_all(f"{len(new)} new players", [(player_id, players) for player_id in new])
+
+    def _fetch_all(self, what: str, due: Sequence[tuple[Key, ModuleType]]) -> None:
+        self._report(f"{what}: {len(due)} requests to make")
+        for done, (key, endpoint) in enumerate(due, start=1):
+            self._fetch(endpoint, key)
             if done % 100 == 0 or done == len(due):
                 self._report(f"  {done}/{len(due)} {dict(self.outcomes)}")
 
-    def _schedule_or_abort(self, start: dt.date) -> schedule.Schedule:
+    def _schedule_or_abort(self, start: dt.date) -> schedule.Payload:
         """Without the schedule we don't know what to load, so failure is fatal."""
-        week = self._fetch("schedule", start, schedule.url(start), schedule.Schedule)
+        week = self._fetch(schedule, start)
         if week is None:
             raise LoadAborted(f"could not load the schedule for {start}")
         return week
 
-    def _fetch[T: BaseModel](self, table: str, key: Key, url: str, model: type[T]) -> T | None:
-        """Request, check, store and log one response. Returns None on failure."""
+    def _fetch(self, endpoint: ModuleType, key: Key) -> Any | None:
+        """Request, check, store and log one response. Returns None if nothing was stored."""
+        table, url = endpoint.TABLE, endpoint.url(key)
         status = attempts = None
         try:
             response = self._client.get(url)
             status, attempts = response.status, response.attempts
-            parsed = model.model_validate_json(response.body)
-            if table != "schedule":
-                check_game(parsed, key)
+            parsed = endpoint.Payload.model_validate_json(response.body)
+            parsed.check(key)
+        except NoData as exc:
+            self._store.log(table, key, url, "empty", status, attempts, str(exc))
+            self.outcomes["empty"] += 1
+            self._failures_in_a_row = 0
+            self._report(f"  empty: {exc}")
+            return None
         except (ApiError, ValueError) as exc:  # pydantic's ValidationError is a ValueError
             if isinstance(exc, ApiError):
                 status, attempts = exc.status, exc.attempts
@@ -119,11 +153,3 @@ class Loader:
         self.outcomes[outcome] += 1
         self._failures_in_a_row = 0
         return parsed
-
-
-def check_game(payload: BaseModel, game_id: Key) -> None:
-    """Reject a response that is for another game, or for one still in progress."""
-    if payload.id != game_id:
-        raise ValueError(f"asked for game {game_id}, got {payload.id}")
-    if payload.gameState not in FINISHED_STATES:
-        raise ValueError(f"game {game_id} is not finished: gameState {payload.gameState}")

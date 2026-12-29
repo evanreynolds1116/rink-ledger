@@ -11,6 +11,8 @@ from rink.endpoints import FINISHED_STATES, WEB
 # ADR 0002: regular season and playoffs only.
 LOADED_GAME_TYPES = {2, 3}
 
+TABLE = "schedule"
+
 
 class Game(BaseModel):
     id: int
@@ -28,16 +30,15 @@ class Day(BaseModel):
     games: list[Game]
 
 
-class Schedule(BaseModel):
+class Payload(BaseModel):
     gameWeek: list[Day]
     regularSeasonStartDate: dt.date
     playoffEndDate: dt.date
     nextStartDate: dt.date | None = None
 
+    def check(self, start: dt.date) -> None:
+        """Any week will do: out of season the API may answer with a later one."""
+
 
 def url(date: dt.date) -> str:
     return f"{WEB}/schedule/{date.isoformat()}"
-
-
-def parse(body: bytes) -> Schedule:
-    return Schedule.model_validate_json(body)

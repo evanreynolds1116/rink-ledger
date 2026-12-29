@@ -5,9 +5,10 @@ from pathlib import Path
 
 import duckdb
 import pytest
+from load_fixtures import load_fixtures
 
 from rink import loaders
-from rink.loaders import RawStore
+from rink.loaders import RAW_TABLES, RawStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GAME = 2026020510
@@ -52,3 +53,20 @@ def test_games_are_versioned_independently(con):
 def test_reopening_a_warehouse_keeps_its_data(con):
     RawStore(con, "first").save("boxscore", GAME, URL, b"{}")
     assert RawStore(con, "second").loaded_keys("boxscore") == {GAME}
+
+
+def test_known_player_ids_come_from_real_boxscores_and_rosters(con):
+    store = RawStore(con, "run")
+    assert store.known_player_ids() == set()
+    store.save("boxscore", GAME, URL, (FIXTURES / f"boxscore_{GAME}.json").read_bytes())
+    assert len(store.known_player_ids()) == 40
+    roster = (FIXTURES / "roster_DET_20262027.json").read_bytes()
+    store.save("rosters", "DET-20262027", URL, roster)
+    assert 8478891 in store.known_player_ids()
+    assert len(store.known_player_ids()) > 40
+
+
+def test_fixture_loader_fills_every_raw_table():
+    with duckdb.connect(":memory:") as fresh:
+        assert load_fixtures(fresh) == dict.fromkeys(RAW_TABLES, 1)
+        assert fresh.execute("select roster_key from raw.rosters").fetchone() == ("DET-20262027",)
