@@ -14,6 +14,14 @@ models:
       - name: game_id
         description: NHL game id.
         data_tests: [not_null]
+      - name: event_type_id
+        description: NHL type code.
+        data_tests:
+          # A type we have not seen before must be added to the nhl_event_types seed.
+          - relationships:
+              arguments:
+                to: ref('dim_event_type')
+                field: event_type_id
       - name: is_home_event
         description: Whether the event belongs to the home team. Null if it belongs to neither.
       - name: opponent_team_id

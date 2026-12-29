@@ -1,0 +1,17 @@
+event_type_id,event_type,is_shot_attempt,is_unblocked_attempt,is_on_goal,is_goal
+502,faceoff,false,false,false,false
+503,hit,false,false,false,false
+504,giveaway,false,false,false,false
+505,goal,true,true,true,true
+506,shot-on-goal,true,true,true,false
+507,missed-shot,true,true,false,false
+508,blocked-shot,true,false,false,false
+509,penalty,false,false,false,false
+516,stoppage,false,false,false,false
+520,period-start,false,false,false,false
+521,period-end,false,false,false,false
+523,shootout-complete,false,false,false,false
+524,game-end,false,false,false,false
+525,takeaway,false,false,false,false
+535,delayed-penalty,false,false,false,false
+537,failed-shot-attempt,false,false,false,false

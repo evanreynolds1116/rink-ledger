@@ -1,0 +1,176 @@
+version: 2
+
+models:
+  - name: dim_game
+    description: >
+      Regular season and playoff games, played or scheduled. Results are null until
+      a game is finished. Grain: one row per game.
+    columns:
+      - name: game_id
+        description: NHL game id.
+        data_tests: [unique, not_null]
+      - name: season_id
+        description: Season as two years, for example 20262027.
+        data_tests: [not_null]
+      - name: game_type
+        description: regular_season or playoffs.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [regular_season, playoffs]
+      - name: game_date
+        description: The date the league lists the game under.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: schedule_state
+        description: OK for a normal game. The league uses other values, such as CNCL for canceled.
+      - name: is_finished
+        description: Whether the game is over (ADR 0001).
+        data_tests: [not_null]
+      - name: home_team_id
+        description: Home team.
+        data_tests: &team_key
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
+      - name: away_team_id
+        description: Away team.
+        data_tests: *team_key
+      - name: home_score
+        description: Final home goals, including one for a shootout win.
+      - name: away_score
+        description: Final away goals, including one for a shootout win.
+      - name: winning_team_id
+        description: Team that won. There are no ties.
+        data_tests:
+          - not_null:
+              config:
+                where: is_finished
+      - name: last_period_type
+        description: How the game ended (REG, OT or SO).
+        data_tests:
+          - not_null:
+              config:
+                where: is_finished
+      - name: went_to_overtime
+        description: Whether the game went past regulation, including shootouts.
+      - name: went_to_shootout
+        description: Whether a shootout decided the game.
+
+  - name: dim_team
+    description: >
+      NHL teams with their franchise and current conference and division. Group by
+      `franchise_name` to follow a team across seasons (ADR 0005). Grain: one row per
+      NHL team id.
+    columns:
+      - name: team_id
+        description: NHL team id. A team gets a new one if it moves or is renamed.
+        data_tests: [unique, not_null]
+      - name: team_name
+        description: Full name used under this team id.
+        data_tests: [not_null]
+      - name: franchise_id
+        description: NHL franchise id, shared by Utah's two team ids.
+        data_tests: [not_null]
+      - name: franchise_name
+        description: The franchise's current name.
+        data_tests: [not_null]
+      - name: conference
+        description: Current conference.
+        data_tests: [not_null]
+      - name: division
+        description: Current division.
+        data_tests: [not_null]
+      - name: first_season_id
+        description: First season in our data. Null if no games are loaded.
+      - name: last_season_id
+        description: Latest season in our data.
+
+  - name: dim_date
+    description: >
+      Calendar dates with their place in the NHL season. Grain: one row per date.
+    columns:
+      - name: date_day
+        description: The date.
+        data_tests: [unique, not_null]
+      - name: day_of_week_number
+        description: 1 for Monday to 7 for Sunday.
+      - name: season_id
+        description: The season the date falls in, counting July to June.
+        data_tests: [not_null]
+      - name: season_phase
+        description: Null for seasons whose schedule is not loaded.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [offseason, preseason, regular_season, playoffs]
+      - name: season_week
+        description: Weeks since the regular season began, starting at 1 and running through the playoffs.
+
+  - name: dim_event_type
+    description: >
+      Play-by-play event types and how shots are counted. Corsi counts
+      `is_shot_attempt`; Fenwick counts `is_unblocked_attempt`. Grain: one row per
+      event type.
+    columns:
+      - name: event_type_id
+        description: NHL type code.
+        data_tests: [unique, not_null]
+      - name: event_type
+        description: NHL type name.
+        data_tests: [unique, not_null]
+      - name: is_shot_attempt
+        description: Goals, shots on goal, misses and blocked shots.
+        data_tests: [not_null]
+      - name: is_unblocked_attempt
+        description: Shot attempts that were not blocked.
+        data_tests: [not_null]
+      - name: is_on_goal
+        description: Goals and saved shots.
+        data_tests: [not_null]
+      - name: is_goal
+        description: Goals.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: franchise_name_is_the_latest_team_name
+    model: dim_team
+    given:
+      - input: ref('nhl_teams')
+        rows:
+          - {team_id: 53, franchise_id: 28, team_name: Arizona Coyotes}
+          - {team_id: 59, franchise_id: 40, team_name: Utah Hockey Club}
+          - {team_id: 68, franchise_id: 40, team_name: Utah Mammoth}
+      - input: ref('stg_nhl__games')
+        rows:
+          - {game_id: 1, season_id: 20232024, home_team_id: 53, away_team_id: 1}
+          - {game_id: 2, season_id: 20242025, home_team_id: 1, away_team_id: 59}
+          - {game_id: 3, season_id: 20252026, home_team_id: 68, away_team_id: 1}
+          - {game_id: 4, season_id: 20262027, home_team_id: 1, away_team_id: 68}
+    expect:
+      rows:
+        - {team_id: 53, franchise_name: Arizona Coyotes, first_season_id: 20232024, last_season_id: 20232024}
+        - {team_id: 59, franchise_name: Utah Mammoth, first_season_id: 20242025, last_season_id: 20242025}
+        - {team_id: 68, franchise_name: Utah Mammoth, first_season_id: 20252026, last_season_id: 20262027}
+
+  - name: results_appear_only_when_a_game_is_finished
+    model: dim_game
+    given:
+      - input: ref('stg_nhl__games')
+        rows:
+          - {game_id: 1, game_type_id: 2, game_state: 'OFF', home_team_id: 10, away_team_id: 20, home_score: 3, away_score: 2, last_period_type: SO}
+          - {game_id: 2, game_type_id: 3, game_state: FINAL, home_team_id: 10, away_team_id: 20, home_score: 1, away_score: 4, last_period_type: REG}
+          - {game_id: 3, game_type_id: 2, game_state: LIVE, home_team_id: 10, away_team_id: 20, home_score: 1, away_score: 0, last_period_type: null}
+          - {game_id: 4, game_type_id: 1, game_state: FINAL, home_team_id: 10, away_team_id: 20, home_score: 1, away_score: 0, last_period_type: REG}
+    expect:
+      rows:
+        - {game_id: 1, game_type: regular_season, home_score: 3, winning_team_id: 10, went_to_overtime: true, went_to_shootout: true}
+        - {game_id: 2, game_type: playoffs, home_score: 1, winning_team_id: 20, went_to_overtime: false, went_to_shootout: false}
+        - {game_id: 3, game_type: regular_season, home_score: null, winning_team_id: null, went_to_overtime: null, went_to_shootout: null}

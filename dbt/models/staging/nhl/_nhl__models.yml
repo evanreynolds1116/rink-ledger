@@ -47,6 +47,27 @@ models:
       - name: away_score
         description: Away goals, including one for a shootout win. Null before the game.
 
+  - name: stg_nhl__seasons
+    description: >
+      When each season's phases start and end, from the latest schedule response.
+      Grain: one row per season.
+    columns:
+      - name: season_id
+        description: Season as two years, for example 20262027.
+        data_tests: [unique, not_null]
+      - name: preseason_start_date
+        description: First day of the preseason.
+        data_tests: [not_null]
+      - name: regular_season_start_date
+        description: First day of the regular season.
+        data_tests: [not_null]
+      - name: regular_season_end_date
+        description: Last day of the regular season.
+        data_tests: [not_null]
+      - name: playoff_end_date
+        description: Last possible day of the playoffs.
+        data_tests: [not_null]
+
   - name: stg_nhl__boxscores
     description: >
       Final score and shots on goal from the boxscore. Grain: one row per finished
