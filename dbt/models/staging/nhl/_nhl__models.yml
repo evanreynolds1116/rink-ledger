@@ -1,0 +1,220 @@
+version: 2
+
+models:
+  - name: stg_nhl__games
+    description: >
+      Every game in the fetched schedules, played or not, including preseason and
+      All-Star games. Grain: one row per game.
+    columns:
+      - name: game_id
+        description: NHL game id, for example 2026020510.
+        data_tests: [unique, not_null]
+      - name: season_id
+        description: Season as two years, for example 20262027.
+        data_tests: [not_null]
+      - name: game_type_id
+        description: 1 preseason, 2 regular season, 3 playoffs. Other values are special events.
+        data_tests: [not_null]
+      - name: game_date
+        description: The date the league lists the game under, which is not always the UTC date.
+        data_tests: [not_null]
+      - name: start_time_utc
+        description: Scheduled start in UTC.
+      - name: game_state
+        description: FUT and PRE are before the game; FINAL and OFF are finished (ADR 0001).
+        data_tests:
+          - not_null
+          # Only values seen so far. A new one should be looked at, not block a build.
+          - accepted_values:
+              arguments:
+                values: [FUT, PRE, FINAL, 'OFF']
+              config:
+                severity: warn
+      - name: last_period_type
+        description: How the game ended (REG, OT or SO). Null until it is finished.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [REG, OT, SO]
+      - name: home_team_id
+        description: NHL team id of the home team.
+        data_tests: [not_null]
+      - name: away_team_id
+        description: NHL team id of the away team.
+        data_tests: [not_null]
+      - name: home_score
+        description: Home goals, including one for a shootout win. Null before the game.
+      - name: away_score
+        description: Away goals, including one for a shootout win. Null before the game.
+
+  - name: stg_nhl__boxscores
+    description: >
+      Final score and shots on goal from the boxscore. Grain: one row per finished
+      game.
+    columns:
+      - name: game_id
+        description: NHL game id.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_nhl__games')
+                field: game_id
+      - name: game_state
+        description: FINAL or OFF. The loader rejects unfinished games.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [FINAL, 'OFF']
+      - name: last_period_type
+        description: How the game ended.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [REG, OT, SO]
+      - name: home_score
+        description: Final home goals, including one for a shootout win.
+        data_tests: [not_null]
+      - name: away_score
+        description: Final away goals, including one for a shootout win.
+        data_tests: [not_null]
+
+  - name: stg_nhl__events
+    description: >
+      Play-by-play events from the latest version of each game. Player columns are
+      filled only for the event types they apply to. Grain: one row per game event.
+    columns:
+      - name: event_id
+        description: Primary key, `<game_id>-<game_event_id>`.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: NHL game id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_nhl__games')
+                field: game_id
+      - name: game_event_id
+        description: The API's eventId. Unique only within a game, and not in time order.
+        data_tests: [not_null]
+      - name: sort_order
+        description: Order of events within the game.
+        data_tests: [not_null]
+      - name: event_type_id
+        description: NHL type code, for example 505 for a goal.
+        data_tests: [not_null]
+      - name: event_type
+        description: NHL type name, for example `shot-on-goal`.
+        data_tests: [not_null]
+      - name: period_number
+        description: 1 to 3 in regulation, then 4 and up.
+        data_tests: [not_null]
+      - name: period_type
+        description: REG, OT or SO.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [REG, OT, SO]
+      - name: period_seconds_elapsed
+        description: Seconds since the start of the period.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1200
+      - name: situation_code
+        description: >
+          The API's 4-digit strength code. Its meaning is not confirmed yet; see ADR 0001.
+      - name: home_team_defending_side
+        description: Side of the rink the home team defends in this period, as left or right.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [left, right]
+      - name: event_owner_team_id
+        description: The team the event is credited to. Null for events such as stoppages.
+      - name: x_coord
+        description: Feet from center ice along the length of the rink, -100 to 100.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -100
+                max_value: 100
+      - name: y_coord
+        description: Feet from center ice across the width of the rink, -42.5 to 42.5.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -43
+                max_value: 43
+      - name: zone_code
+        description: O, D or N (offensive, defensive, neutral).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [O, D, N]
+      - name: puck_player_id
+        description: The player charged with a giveaway or credited with a takeaway.
+
+  - name: stg_nhl__goal_credits
+    description: >
+      Who is credited on each goal, in the latest version of the game (ADR 0001).
+      Shootout goals are included, with `period_type = 'SO'`, but the league does
+      not count them in player totals. Grain: one row per goal event.
+    columns:
+      - name: event_id
+        description: Primary key; the goal's event in stg_nhl__events.
+        data_tests: [unique, not_null]
+      - name: scoring_team_id
+        description: Team credited with the goal.
+        data_tests: [not_null]
+      - name: scoring_player_id
+        description: Player credited with the goal.
+        data_tests: [not_null]
+      - name: assist1_player_id
+        description: Primary assist. Null if unassisted.
+      - name: assist2_player_id
+        description: Secondary assist. Null if there was none.
+      - name: goalie_in_net_id
+        description: Goalie scored on. Null for an empty net.
+
+unit_tests:
+  - name: events_use_latest_version_and_convert_fields
+    description: A corrected game replaces the earlier version, and the clock becomes seconds.
+    model: stg_nhl__events
+    given:
+      - input: source('nhl', 'play_by_play')
+        rows:
+          - game_id: 1
+            _loaded_at: 2026-01-01 05:00:00
+            payload: '{"plays": [{"eventId": 7, "timeInPeriod": "00:09", "timeRemaining": "19:51", "details": {"scoringPlayerId": 100}}, {"eventId": 8, "timeInPeriod": "01:00", "timeRemaining": "19:00"}]}'
+          - game_id: 1
+            _loaded_at: 2026-01-02 05:00:00
+            payload: '{"plays": [{"eventId": 7, "timeInPeriod": "12:34", "timeRemaining": "07:26", "details": {"scoringPlayerId": 200}}]}'
+          - game_id: 2
+            _loaded_at: 2026-01-01 05:00:00
+            payload: '{"plays": [{"eventId": 7, "timeInPeriod": "20:00", "timeRemaining": "00:00"}]}'
+    expect:
+      rows:
+        - {event_id: 1-7, period_seconds_elapsed: 754, period_seconds_remaining: 446, scoring_player_id: 200}
+        - {event_id: 2-7, period_seconds_elapsed: 1200, period_seconds_remaining: 0, scoring_player_id: null}
+
+  - name: games_dedupe_across_overlapping_weeks
+    description: The newest schedule response wins when a game appears in several.
+    model: stg_nhl__games
+    given:
+      - input: source('nhl', 'schedule')
+        rows:
+          - _loaded_at: 2026-01-01 05:00:00
+            payload: '{"gameWeek": [{"date": "2026-01-01", "games": [{"id": 1, "gameState": "FUT"}, {"id": 2, "gameState": "FUT"}]}]}'
+          - _loaded_at: 2026-01-02 05:00:00
+            payload: '{"gameWeek": [{"date": "2026-01-01", "games": [{"id": 1, "gameState": "OFF", "homeTeam": {"score": 3}}]}, {"date": "2026-01-02", "games": []}]}'
+    expect:
+      rows:
+        - {game_id: 1, game_date: 2026-01-01, game_state: 'OFF', home_score: 3}
+        - {game_id: 2, game_date: 2026-01-01, game_state: FUT, home_score: null}

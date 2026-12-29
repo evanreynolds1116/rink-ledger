@@ -28,5 +28,7 @@ repos:
       - id: sqlfluff-lint
         name: sqlfluff lint
         entry: uv run sqlfluff lint
+        # Each process opens the DuckDB file, which allows only one at a time.
+        require_serial: true
         language: system
         files: ^dbt/(models|snapshots|tests|analyses)/.*\.sql$
