@@ -306,6 +306,50 @@ models:
         description: What first showed the player with this team, game or roster.
         data_tests: [not_null]
 
+  - name: fct_shifts
+    description: >
+      Player shifts, with repeated and overlapping chart rows merged (ADR 0009). Games
+      without a shift chart are missing. Loaded incrementally by replacing changed games
+      (ADR 0007). Grain: one row per player shift.
+    columns:
+      - name: shift_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: Game.
+        data_tests: *game_key
+      - name: game_date
+        description: The date the league lists the game under.
+        data_tests: *date_key
+      - name: player_id
+        description: NHL player id. Join dim_player on this and the game date.
+        data_tests: [not_null]
+      - name: team_id
+        description: Team the player was playing for.
+        data_tests: *team_key
+      - name: opponent_team_id
+        description: The other team.
+        data_tests: *team_key
+      - name: is_goalie
+        description: Whether the player was a goalie in this game.
+        data_tests: [not_null]
+      - name: shift_number
+        description: The player's shift count in the game.
+        data_tests: [not_null]
+      - name: game_start_seconds
+        description: Seconds into the game when the shift started.
+        data_tests: [not_null]
+      - name: duration_seconds
+        description: Length of the shift.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 1200
+      - name: _loaded_at
+        description: When this version of the shift chart was loaded (UTC). Drives incremental runs.
+        data_tests: [not_null]
+
 unit_tests:
   - name: a_new_dim_player_row_starts_only_when_the_team_changes
     model: dim_player
