@@ -139,7 +139,178 @@ models:
         description: Goals.
         data_tests: [not_null]
 
+  - name: fct_events
+    description: >
+      Play-by-play events with the situation they happened in. `team_id` is the team
+      the event belongs to, and is null for events such as stoppages. Loaded
+      incrementally by replacing changed games (ADR 0007). Grain: one row per game
+      event.
+    columns:
+      - name: event_id
+        description: Primary key, `<game_id>-<eventId>`.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: Game.
+        data_tests: &game_key
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_game')
+                field: game_id
+      - name: game_date
+        description: The date the league lists the game under.
+        data_tests: &date_key
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: event_type_id
+        description: Event type.
+        data_tests: &event_type_key
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_event_type')
+                field: event_type_id
+      - name: team_id
+        description: Team the event belongs to.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
+      - name: strength_state
+        description: Team skaters v opponent skaters, for example `5v4` (ADR 0003).
+      - name: strength_category
+        description: Strength in broad groups (ADR 0003).
+      - name: score_state
+        description: leading, tied or trailing, before the event (ADR 0004).
+      - name: x_coord_attacking
+        description: Feet from center ice, with the team attacking toward positive x (ADR 0004).
+      - name: _loaded_at
+        description: When this version of the game was loaded (UTC). Drives incremental runs.
+        data_tests: [not_null]
+
+  - name: fct_shot_attempts
+    description: >
+      Goals, shots on goal, misses and blocked shots, from the shooting team's side
+      (ADR 0006). Includes shootout attempts, which metrics should leave out. Loaded
+      incrementally by replacing changed games (ADR 0007). Grain: one row per shot
+      attempt.
+    columns:
+      - name: event_id
+        description: Primary key; the same event in fct_events.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_events')
+                field: event_id
+      - name: game_id
+        description: Game.
+        data_tests: *game_key
+      - name: game_date
+        description: The date the league lists the game under.
+        data_tests: *date_key
+      - name: event_type_id
+        description: Event type.
+        data_tests: *event_type_key
+      - name: team_id
+        description: Shooting team.
+        data_tests: *team_key
+      - name: opponent_team_id
+        description: Defending team.
+        data_tests: *team_key
+      - name: shooter_player_id
+        description: Player who took the shot.
+        data_tests: [not_null]
+      - name: goalie_in_net_id
+        description: Goalie faced. Null for an empty net and for blocked shots.
+      - name: funnel_stage
+        description: The furthest point the attempt reached.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [blocked, missed, saved, goal]
+      - name: is_unblocked_attempt
+        description: Counts toward Fenwick.
+        data_tests: [not_null]
+      - name: is_on_goal
+        description: A goal or a save.
+        data_tests: [not_null]
+      - name: is_goal
+        description: A goal.
+        data_tests: [not_null]
+      - name: is_blocked_by_teammate
+        description: Blocked by the shooter's own team. Counts toward Corsi (ADR 0006).
+        data_tests: [not_null]
+      - name: miss_reason
+        description: Where a missed shot went, for example `wide-left`.
+      - name: strength_category
+        description: Strength in broad groups (ADR 0003). Filter out `shootout` for metrics.
+        data_tests: [not_null]
+      - name: x_coord_attacking
+        description: >
+          Feet from center ice toward the net at x = 89. For a blocked shot this is
+          where it was blocked, not where it was taken.
+        data_tests: [not_null]
+
 unit_tests:
+  - name: incremental_run_takes_only_newer_games
+    model: fct_events
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      # As SQL, because dbt can only mock `this` from rows if the table already exists.
+      - input: this
+        format: sql
+        rows: |
+          select '1-1' as event_id, 1 as game_id, timestamp '2026-01-01 05:00:00' as _loaded_at
+          union all
+          select '2-1' as event_id, 2 as game_id, timestamp '2026-01-02 05:00:00' as _loaded_at
+      - input: ref('int_events__enriched')
+        rows:
+          - {event_id: 1-1, game_id: 1, _loaded_at: 2026-01-03 05:00:00}
+          - {event_id: 2-1, game_id: 2, _loaded_at: 2026-01-02 05:00:00}
+          - {event_id: 3-1, game_id: 3, _loaded_at: 2026-01-03 05:01:00}
+    expect:
+      rows:
+        - {event_id: 1-1, game_id: 1}
+        - {event_id: 3-1, game_id: 3}
+
+  - name: attempts_reach_the_right_funnel_stage
+    model: fct_shot_attempts
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('dim_event_type')
+        rows:
+          - {event_type_id: 505, is_shot_attempt: true, is_unblocked_attempt: true, is_on_goal: true, is_goal: true}
+          - {event_type_id: 506, is_shot_attempt: true, is_unblocked_attempt: true, is_on_goal: true, is_goal: false}
+          - {event_type_id: 507, is_shot_attempt: true, is_unblocked_attempt: true, is_on_goal: false, is_goal: false}
+          - {event_type_id: 508, is_shot_attempt: true, is_unblocked_attempt: false, is_on_goal: false, is_goal: false}
+          - {event_type_id: 502, is_shot_attempt: false, is_unblocked_attempt: false, is_on_goal: false, is_goal: false}
+      - input: ref('fct_events')
+        rows:
+          - {event_id: goal, event_type_id: 505, scoring_player_id: 7}
+          - {event_id: save, event_type_id: 506, shooting_player_id: 8}
+          - {event_id: miss, event_type_id: 507, shooting_player_id: 8, reason: wide-left}
+          - {event_id: block, event_type_id: 508, shooting_player_id: 8, reason: blocked}
+          - {event_id: teammate, event_type_id: 508, shooting_player_id: 8, reason: teammate-blocked}
+          - {event_id: faceoff, event_type_id: 502}
+    expect:
+      rows:
+        - {event_id: goal, funnel_stage: goal, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null}
+        - {event_id: save, funnel_stage: saved, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null}
+        - {event_id: miss, funnel_stage: missed, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: wide-left}
+        - {event_id: block, funnel_stage: blocked, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null}
+        - {event_id: teammate, funnel_stage: blocked, shooter_player_id: 8, is_blocked_by_teammate: true, miss_reason: null}
+
   - name: franchise_name_is_the_latest_team_name
     model: dim_team
     given:

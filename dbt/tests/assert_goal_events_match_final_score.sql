@@ -1,9 +1,15 @@
--- Goals counted from events must equal the boxscore final score for each team.
+-- Goals counted from fct_events must equal the boxscore final score for each team.
 -- Shootout goals are left out, and the shootout winner's final score includes
 -- one extra goal (ADR 0001).
 with events as (
 
-    select * from {{ ref('stg_nhl__events') }}
+    select * from {{ ref('fct_events') }}
+
+),
+
+event_types as (
+
+    select * from {{ ref('dim_event_type') }}
 
 ),
 
@@ -16,11 +22,12 @@ boxscores as (
 goals_by_team as (
 
     select
-        game_id,
-        event_owner_team_id as team_id,
+        events.game_id,
+        events.team_id,
         count(*) as goals
     from events
-    where event_type = 'goal' and period_type != 'SO'
+    inner join event_types on events.event_type_id = event_types.event_type_id
+    where event_types.is_goal and events.period_type != 'SO'
     group by 1, 2
 
 ),

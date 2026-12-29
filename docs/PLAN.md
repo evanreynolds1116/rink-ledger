@@ -132,7 +132,7 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 
 | Model | Grain | Materialization |
 | --- | --- | --- |
-| `fct_events` | One row per game event | Incremental, merge on `event_id` |
+| `fct_events` | One row per game event | Incremental, replaces each changed game (ADR 0007) |
 | `fct_shot_attempts` | One row per shot attempt (goal, on goal, missed, blocked) | Incremental; carries xG and funnel stage |
 | `fct_shifts` | One row per player shift | Incremental |
 | `fct_player_game` | One row per player per game | Table; TOI, on-ice CF/CA, xGF/xGA, points |
@@ -213,8 +213,8 @@ Done when CI passes on an empty project and every endpoint has a fixture.
 - [x] Staging models with source tests and freshness
 - [x] `int_events__enriched` with the `strength_state` and `normalize_coords` macros and their unit tests
 - [x] `dim_game`, `dim_team`, `dim_date`, `dim_event_type`
-- [ ] Incremental `fct_events` and `fct_shot_attempts`, with funnel stage
-- [ ] Singular test: event goals match boxscore scores
+- [x] Incremental `fct_events` and `fct_shot_attempts`, with funnel stage
+- [x] Singular test: event goals match boxscore scores
 - [ ] Full CI as specified; dbt docs published to GitHub Pages
 
 Done when a fresh clone can run `rink load --season ...` then `dbt build` with no failures, and the docs site shows the lineage graph.
