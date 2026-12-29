@@ -1,7 +1,8 @@
 # ADR 0016: The nightly run builds on GitHub and stores on MotherDuck
 
 - **Date:** 2026-12-29
-- **Status:** Proposed. Changes the plan, which runs `dbt build` against MotherDuck.
+- **Status:** Accepted by the project owner on 2026-12-29. Changes the plan, which ran
+  `dbt build` against MotherDuck.
 
 ## Context
 
