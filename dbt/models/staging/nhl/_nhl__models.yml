@@ -248,8 +248,8 @@ models:
 
   - name: stg_nhl__shift_reports
     description: >
-      Shifts from the league's shift report pages, for games the API has no chart for
-      (ADR 0012). Players are named by sweater number. Grain: one row per shift in a
+      Shifts from the league's shift report pages, for games whose API chart is
+      missing or wrong (ADR 0012). Players are named by sweater number. Grain: one row per shift in a
       report.
     columns:
       - name: report_shift_id

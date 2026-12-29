@@ -280,6 +280,22 @@ def test_reports_are_loaded_only_for_games_without_a_shift_chart(con):
     assert api.requested("report") == []
 
 
+def test_reports_are_loaded_when_a_chart_disagrees_with_the_boxscore(con):
+    def chart(game_id: int, end: str) -> httpx.Response:
+        shift = {"gameId": game_id, "typeCode": 517, "playerId": 10, "period": 1}
+        shift |= {"startTime": "00:00", "endTime": end}
+        return httpx.Response(200, json={"data": [shift], "total": 1})
+
+    api = FakeApi({GAP: ("2025-10-07", 2, "OFF"), GAP + 1: ("2025-10-08", 2, "OFF")})
+    players = {"homeTeam": {"forwards": [{"playerId": 10, "toi": "00:40"}]}}
+    for game_id, end in ((GAP, "00:40"), (GAP + 1, "00:20")):
+        body = {"id": game_id, "gameState": "OFF", "playerByGameStats": players}
+        api.overrides[f"gamecenter/{game_id}/boxscore"] = httpx.Response(200, json=body)
+        api.overrides[f"shifts/{game_id}"] = chart(game_id, end)
+    loader(con, api).load_season("20252026")
+    assert api.requested("report") == ["TH020002", "TV020002"]
+
+
 def test_missing_reports_are_empty_not_failed_and_never_stop_a_load(con):
     games = range(GAP, GAP + 10)
     api = FakeApi({i: ("2025-10-07", 2, "OFF") for i in games})

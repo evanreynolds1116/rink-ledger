@@ -33,7 +33,8 @@ faceoff starts play, with the new players already out.
    time equals the boxscore from 1,593 to 1,627 of 1,640.
 3. **`int_events__players_on_ice` holds skaters only,** for events that belong to a
    team, outside the shootout. The goalie in net is already on the event.
-4. **Goalies are identified by their position in that game's boxscore.**
+4. **Goalies are identified by their position in that game's boxscore.** Anyone not in
+   it did not dress, and their shifts are left out.
 
 ## Result
 
@@ -42,10 +43,25 @@ With these rules, skater counts match on 99.82% of 10,453 events, and never exce
 Plus/minus worked out from the players on ice for each goal equals the league's own
 figure for all 1,476 skater-games.
 
+On all four seasons (4,817 games), once wrong charts are replaced (ADR 0012):
+
+| Check | Result |
+| --- | --- |
+| Ice time equals the boxscore | 192,450 of 192,659 player-games; the rest are at most 5 seconds off |
+| Plus/minus equals the league's | 173,287 of 173,393 skater-games |
+| More than six skaters on the ice | 15 events, in 14 games |
+
+The errors that remain are around line changes, where the time of the event or of the
+change is slightly off.
+
 ## Consequences
 
-- Games without a shift chart have no rows in either model (ADR 0008).
+- Games with neither a shift chart nor shift reports have no rows in either model
+  (ADR 0012).
 - About 0.2% of events have one skater too many or too few, from errors in the charts.
   They are kept as charted. A test fails any game where more than 10% are wrong.
+- Two more tests allow for those errors. A game fails if more than two events have over
+  six skaters, or if plus/minus is off for more than 12 skaters, the most seen in one
+  game. With the rule in decision 1 reversed, 4,711 of 4,817 games fail the second test.
 - During a penalty shot the charts still list everyone, so the count does not match.
   On-ice metrics must leave penalty shots out, as the default filters do.

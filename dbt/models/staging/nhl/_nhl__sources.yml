@@ -44,7 +44,7 @@ sources:
       - name: shift_reports
         description: >
           One row per team's shift report per version, keyed like `2026020154-home`. Only
-          for games without a shift chart. Holds the shifts picked out of a web page, not
+          for games whose shift chart is missing or wrong. Holds the shifts picked out of a web page, not
           the page itself (ADR 0012).
         columns: *raw_columns
 

@@ -84,12 +84,20 @@ select
     coalesce(
         is_previous_own
         and previous_event_type in ('goal', 'shot-on-goal', 'missed-shot', 'blocked-shot')
-        and seconds_since_previous <= 3,
+        and seconds_since_previous <= 1,
+        false
+    ) as is_quick_follow_up,
+    coalesce(
+        is_previous_own
+        and previous_event_type in ('goal', 'shot-on-goal', 'missed-shot', 'blocked-shot')
+        and seconds_since_previous between 2 and 4,
         false
     ) as is_rebound,
     -- The offensive zone starts at the blue line, 25 feet from center ice.
     coalesce(
-        previous_event_type != 'faceoff' and previous_x < 25 and seconds_since_previous <= 4,
+        previous_event_type != 'faceoff'
+        and previous_x < 25
+        and seconds_since_previous between 5 and 10,
         false
     ) as is_rush,
     _loaded_at
