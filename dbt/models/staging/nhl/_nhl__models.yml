@@ -321,6 +321,35 @@ models:
       - name: overtime_losses
         description: Losses in overtime or a shootout.
 
+  - name: stg_nhl__player_games
+    description: >
+      The boxscore line of everyone who dressed. Grain: one row per player per game.
+    columns:
+      - name: player_game_id
+        description: Primary key, `<game_id>-<player_id>`.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: NHL game id.
+        data_tests: [not_null]
+      - name: player_id
+        description: NHL player id.
+        data_tests: [not_null]
+      - name: team_id
+        description: Team the player dressed for in this game.
+        data_tests: [not_null]
+      - name: position_code
+        description: Position in this game.
+        data_tests: *position
+      - name: toi_seconds
+        description: Time on ice.
+        data_tests: [not_null]
+      - name: shifts
+        description: Number of shifts. Null for goalies.
+      - name: plus_minus
+        description: The league's own plus/minus. Null for goalies.
+      - name: shots_against
+        description: Shots faced. Null for skaters.
+
 unit_tests:
   - name: shifts_come_from_the_latest_chart_without_goal_markers
     model: stg_nhl__shifts

@@ -94,7 +94,126 @@ models:
       - name: y_coord_attacking
         description: Feet from the middle of the rink, turned together with x.
 
+  - name: int_shifts__cleaned
+    description: >
+      Shifts with repeated and overlapping rows merged, and goalies marked (ADR 0009).
+      Games without a shift chart are missing. Grain: one row per player shift.
+    columns:
+      - name: shift_id
+        description: Primary key. The lowest id of the chart rows merged into the shift.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: NHL game id.
+        data_tests: [not_null]
+      - name: player_id
+        description: NHL player id.
+        data_tests: [not_null]
+      - name: team_id
+        description: Team the player was playing for.
+        data_tests: [not_null]
+      - name: is_goalie
+        description: Whether the player was a goalie in this game.
+        data_tests: [not_null]
+      - name: shift_number
+        description: The player's shift count in the game, after merging.
+      - name: period_number
+        description: 1 to 3 in regulation, 4 and up in overtime.
+        data_tests: [not_null]
+      - name: start_seconds
+        description: Seconds into the period when the shift started.
+        data_tests: [not_null]
+      - name: end_seconds
+        description: Seconds into the period when the shift ended.
+        data_tests: [not_null]
+      - name: duration_seconds
+        description: End minus start.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 1200
+      - name: charted_rows
+        description: Chart rows merged into this shift. Nearly always 1.
+
+  - name: int_events__players_on_ice
+    description: >
+      Skaters on the ice for each event that belongs to a team, outside the shootout
+      (ADR 0009). Goalies are left out. Games without a shift chart are missing.
+      Grain: one row per event per skater on the ice.
+    columns:
+      - name: event_player_id
+        description: Primary key, `<event_id>-<player_id>`.
+        data_tests: [unique, not_null]
+      - name: event_id
+        description: The event.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_events__enriched')
+                field: event_id
+      - name: game_id
+        description: NHL game id.
+        data_tests: [not_null]
+      - name: player_id
+        description: Skater on the ice.
+        data_tests: [not_null]
+      - name: team_id
+        description: The skater's team.
+        data_tests: [not_null]
+      - name: is_event_team
+        description: Whether the event belongs to the skater's team.
+        data_tests: [not_null]
+
 unit_tests:
+  - name: overlapping_shifts_are_merged
+    model: int_shifts__cleaned
+    given:
+      - input: ref('stg_nhl__player_games')
+        rows:
+          - {game_id: 1, player_id: 7, position_code: C}
+          - {game_id: 1, player_id: 9, position_code: G}
+      - input: ref('stg_nhl__shifts')
+        rows:
+          # An exact repeat, then an overlap that runs longer.
+          - {shift_id: 1, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 40}
+          - {shift_id: 2, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 40}
+          - {shift_id: 3, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 30, end_seconds: 55}
+          # Only touches the last one, so it is a new shift.
+          - {shift_id: 4, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 55, end_seconds: 70}
+          # No length.
+          - {shift_id: 5, game_id: 1, player_id: 7, team_id: 10, period_number: 1, start_seconds: 90, end_seconds: 90}
+          - {shift_id: 6, game_id: 1, player_id: 7, team_id: 10, period_number: 2, start_seconds: 0, end_seconds: 20}
+          - {shift_id: 7, game_id: 1, player_id: 9, team_id: 10, period_number: 1, start_seconds: 0, end_seconds: 1200}
+    expect:
+      rows:
+        - {shift_id: 1, player_id: 7, is_goalie: false, shift_number: 1, period_number: 1, start_seconds: 0, end_seconds: 55, charted_rows: 3}
+        - {shift_id: 4, player_id: 7, is_goalie: false, shift_number: 2, period_number: 1, start_seconds: 55, end_seconds: 70, charted_rows: 1}
+        - {shift_id: 6, player_id: 7, is_goalie: false, shift_number: 3, period_number: 2, start_seconds: 0, end_seconds: 20, charted_rows: 1}
+        - {shift_id: 7, player_id: 9, is_goalie: true, shift_number: 1, period_number: 1, start_seconds: 0, end_seconds: 1200, charted_rows: 1}
+
+  - name: faceoffs_count_players_coming_on_and_other_events_those_going_off
+    model: int_events__players_on_ice
+    given:
+      - input: ref('int_shifts__cleaned')
+        rows:
+          - {game_id: 1, player_id: 7, team_id: 10, is_goalie: false, period_number: 1, start_seconds: 0, end_seconds: 40}
+          - {game_id: 1, player_id: 8, team_id: 10, is_goalie: false, period_number: 1, start_seconds: 40, end_seconds: 80}
+          - {game_id: 1, player_id: 9, team_id: 20, is_goalie: true, period_number: 1, start_seconds: 0, end_seconds: 1200}
+          - {game_id: 1, player_id: 11, team_id: 20, is_goalie: false, period_number: 1, start_seconds: 0, end_seconds: 80}
+      - input: ref('int_events__enriched')
+        rows:
+          - {event_id: goal, game_id: 1, event_type: goal, event_owner_team_id: 10, period_number: 1, period_type: REG, period_seconds_elapsed: 40}
+          - {event_id: faceoff, game_id: 1, event_type: faceoff, event_owner_team_id: 20, period_number: 1, period_type: REG, period_seconds_elapsed: 40}
+          - {event_id: stoppage, game_id: 1, event_type: stoppage, event_owner_team_id: null, period_number: 1, period_type: REG, period_seconds_elapsed: 40}
+          - {event_id: next_period, game_id: 1, event_type: hit, event_owner_team_id: 10, period_number: 2, period_type: REG, period_seconds_elapsed: 40}
+    expect:
+      rows:
+        - {event_id: goal, player_id: 7, is_event_team: true}
+        - {event_id: goal, player_id: 11, is_event_team: false}
+        - {event_id: faceoff, player_id: 8, is_event_team: false}
+        - {event_id: faceoff, player_id: 11, is_event_team: true}
+
   - name: strength_is_labelled_from_the_event_teams_side
     model: int_events__enriched
     given:
