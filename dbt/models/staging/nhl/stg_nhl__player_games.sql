@@ -55,6 +55,7 @@ renamed as (
         cast(player ->> '$.playerId' as integer) as player_id,
         team_id,
         is_home,
+        player ->> '$.name.default' as player_name,
         player ->> '$.position' as position_code,
         cast(player ->> '$.sweaterNumber' as integer) as sweater_number,
         {{ clock_to_seconds("player ->> '$.toi'") }} as toi_seconds,

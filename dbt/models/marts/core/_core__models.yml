@@ -263,7 +263,79 @@ models:
           where it was blocked, not where it was taken.
         data_tests: [not_null]
 
+  - name: dim_player
+    description: >
+      Players and the team they were with over time (SCD2, ADR 0010). To join a game,
+      match `player_id` and take the row where the game date is on or after `valid_from`
+      and before `valid_to`. Names, position and size are the latest known on every row.
+      Grain: one row per player per period with a team.
+    columns:
+      - name: player_key
+        description: Primary key, `<player_id>-<valid_from>`.
+        data_tests: [unique, not_null]
+      - name: player_id
+        description: NHL player id. Repeats if the player changed teams.
+        data_tests:
+          - not_null
+          - unique:
+              name: dim_player_has_one_current_row_per_player
+              config:
+                where: is_current
+      - name: player_name
+        description: First and last name.
+        data_tests: [not_null]
+      - name: position_code
+        description: C, L, R, D or G.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [C, L, R, D, G]
+      - name: team_id
+        description: Team during this period.
+        data_tests: *team_key
+      - name: valid_from
+        description: First date seen with the team. For past trades, the first game with it.
+        data_tests: [not_null]
+      - name: valid_to
+        description: First date seen with the next team, not included. Null on the current row.
+      - name: is_current
+        description: Whether this is the player's latest team.
+        data_tests: [not_null]
+      - name: valid_from_source
+        description: What first showed the player with this team, game or roster.
+        data_tests: [not_null]
+
 unit_tests:
+  - name: a_new_dim_player_row_starts_only_when_the_team_changes
+    model: dim_player
+    given:
+      - input: ref('int_player_teams__observed')
+        rows:
+          # Traded and then traded back.
+          - {player_id: 7, observed_on: 2025-01-01, team_id: 10, seen_in: game}
+          - {player_id: 7, observed_on: 2025-01-05, team_id: 10, seen_in: game}
+          - {player_id: 7, observed_on: 2025-02-01, team_id: 20, seen_in: game}
+          - {player_id: 7, observed_on: 2025-03-01, team_id: 10, seen_in: roster}
+          - {player_id: 7, observed_on: 2025-03-03, team_id: 10, seen_in: game}
+          # On a roster, never dressed, no bio yet.
+          - {player_id: 8, observed_on: 2025-03-01, team_id: 20, seen_in: roster}
+      - input: ref('stg_nhl__players')
+        rows:
+          - {player_id: 7, first_name: Mikko, last_name: Example, position_code: R}
+      - input: ref('stg_nhl__player_games')
+        rows:
+          - {player_id: 7, game_id: 1, player_name: M. Example, position_code: L}
+      - input: ref('stg_nhl__rosters')
+        rows:
+          - {player_id: 8, first_name: New, last_name: Player, position_code: D}
+    expect:
+      rows:
+        - {player_key: 7-2025-01-01, player_name: Mikko Example, position_code: R, team_id: 10, valid_from: 2025-01-01, valid_to: 2025-02-01, is_current: false, valid_from_source: game}
+        - {player_key: 7-2025-02-01, player_name: Mikko Example, position_code: R, team_id: 20, valid_from: 2025-02-01, valid_to: 2025-03-01, is_current: false, valid_from_source: game}
+        - {player_key: 7-2025-03-01, player_name: Mikko Example, position_code: R, team_id: 10, valid_from: 2025-03-01, valid_to: null, is_current: true, valid_from_source: roster}
+        - {player_key: 8-2025-03-01, player_name: New Player, position_code: D, team_id: 20, valid_from: 2025-03-01, valid_to: null, is_current: true, valid_from_source: roster}
+
   - name: incremental_run_takes_only_newer_games
     model: fct_events
     overrides:

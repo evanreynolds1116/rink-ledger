@@ -337,6 +337,9 @@ models:
       - name: team_id
         description: Team the player dressed for in this game.
         data_tests: [not_null]
+      - name: player_name
+        description: Initial and last name, for example `A. Ovechkin`.
+        data_tests: [not_null]
       - name: position_code
         description: Position in this game.
         data_tests: *position

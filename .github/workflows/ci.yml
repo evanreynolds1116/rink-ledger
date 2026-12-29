@@ -58,7 +58,7 @@ jobs:
 
       # SQLFluff's dbt templater compiles the project, so it runs after deps.
       - name: SQLFluff
-        run: uv run sqlfluff lint dbt/models dbt/tests
+        run: uv run sqlfluff lint dbt/models dbt/tests dbt/snapshots
 
       # Compare with the manifest that docs.yml publishes from main.
       - name: Choose what to build

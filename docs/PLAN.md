@@ -122,7 +122,7 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 
 | Model | Grain | Notes |
 | --- | --- | --- |
-| `dim_player` | One row per player per period of team membership (SCD2) | Built from `snap_player_team`; has `valid_from`, `valid_to`, `is_current` |
+| `dim_player` | One row per player per period of team membership (SCD2) | Built from games played and `snap_player_team` (ADR 0010); has `valid_from`, `valid_to`, `is_current` |
 | `dim_team` | One row per NHL team id | Includes franchise, conference and division (ADR 0005) |
 | `dim_game` | One row per game | Season, game type, venue, final score, OT/SO flag |
 | `dim_date` | One row per calendar date | Generated with a macro; season and week attributes |
