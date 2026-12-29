@@ -353,7 +353,74 @@ models:
         description: When this version of the shift chart was loaded (UTC). Drives incremental runs.
         data_tests: [not_null]
 
+  - name: fct_scoring_changes
+    description: >
+      Times the league changed who is credited on a goal after we first loaded it
+      (ADR 0013). Empty until a change is seen. Grain: one row per change to a goal.
+    columns:
+      - name: scoring_change_id
+        description: Primary key, the snapshot row that holds the new credits.
+        data_tests: [unique, not_null]
+      - name: event_id
+        description: The goal. Can repeat if its credits change more than once.
+        data_tests: [not_null]
+      - name: game_id
+        description: Game.
+        data_tests: *game_key
+      - name: game_date
+        description: The date the league lists the game under.
+        data_tests: *date_key
+      - name: team_id
+        description: Team that scored.
+        data_tests: *team_key
+      - name: detected_at
+        description: When we first loaded the change (UTC), not when the league made it.
+        data_tests: [not_null]
+      - name: change_type
+        description: What changed.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [scorer, assists, scorer_and_assists]
+      - name: previous_scoring_player_id
+        description: Scorer before the change.
+        data_tests: [not_null]
+      - name: new_scoring_player_id
+        description: Scorer after the change.
+        data_tests: [not_null]
+      - name: previous_assist1_player_id
+        description: Primary assist before. Null if there was none.
+      - name: new_assist1_player_id
+        description: Primary assist after. Null if there is none.
+
 unit_tests:
+  - name: a_scoring_change_is_a_new_version_with_other_players
+    model: fct_scoring_changes
+    given:
+      - input: ref('dim_game')
+        rows:
+          - {game_id: 1, game_date: 2026-01-01, season_id: 20252026}
+      - input: ref('snap_goal_credits')
+        rows:
+          # Never changed.
+          - {dbt_scd_id: a1, event_id: 1-1, game_id: 1, scoring_player_id: 7, assist1_player_id: 8, dbt_valid_from: 2026-01-02 05:00:00}
+          # New scorer, then an assist added.
+          - {dbt_scd_id: b1, event_id: 1-2, game_id: 1, scoring_player_id: 7, dbt_valid_from: 2026-01-02 05:00:00, dbt_valid_to: 2026-01-03 05:00:00}
+          - {dbt_scd_id: b2, event_id: 1-2, game_id: 1, scoring_player_id: 9, dbt_valid_from: 2026-01-03 05:00:00, dbt_valid_to: 2026-01-04 05:00:00}
+          - {dbt_scd_id: b3, event_id: 1-2, game_id: 1, scoring_player_id: 9, assist1_player_id: 7, dbt_valid_from: 2026-01-04 05:00:00}
+          # Scorer and assist trade places.
+          - {dbt_scd_id: c1, event_id: 1-3, game_id: 1, scoring_player_id: 7, assist1_player_id: 8, dbt_valid_from: 2026-01-02 05:00:00, dbt_valid_to: 2026-01-03 05:00:00}
+          - {dbt_scd_id: c2, event_id: 1-3, game_id: 1, scoring_player_id: 8, assist1_player_id: 7, dbt_valid_from: 2026-01-03 05:00:00}
+          # Removed, then restored as it was.
+          - {dbt_scd_id: d1, event_id: 1-4, game_id: 1, scoring_player_id: 7, dbt_valid_from: 2026-01-02 05:00:00, dbt_valid_to: 2026-01-03 05:00:00}
+          - {dbt_scd_id: d2, event_id: 1-4, game_id: 1, scoring_player_id: 7, dbt_valid_from: 2026-01-04 05:00:00}
+    expect:
+      rows:
+        - {scoring_change_id: b2, change_type: scorer, previous_scoring_player_id: 7, new_scoring_player_id: 9, new_assist1_player_id: null, detected_at: 2026-01-03 05:00:00}
+        - {scoring_change_id: b3, change_type: assists, previous_scoring_player_id: 9, new_scoring_player_id: 9, new_assist1_player_id: 7, detected_at: 2026-01-04 05:00:00}
+        - {scoring_change_id: c2, change_type: scorer_and_assists, previous_scoring_player_id: 7, new_scoring_player_id: 8, new_assist1_player_id: 7, detected_at: 2026-01-03 05:00:00}
+
   - name: a_new_dim_player_row_starts_only_when_the_team_changes
     model: dim_player
     given:
