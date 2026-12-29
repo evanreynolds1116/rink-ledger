@@ -1,7 +1,8 @@
 # ADR 0007: How the event facts load incrementally
 
 - **Date:** 2026-12-29
-- **Status:** Proposed. This changes the plan, which merges on `event_id`.
+- **Status:** Accepted by the project owner on 2026-12-29. This changes the original
+  plan, which merged on `event_id`.
 
 ## Context
 
@@ -14,7 +15,7 @@ remove them.
 
 | Option | For | Against |
 | --- | --- | --- |
-| Merge on `event_id` (the plan) | Common pattern | An event removed by a correction is never deleted, so it is counted forever |
+| Merge on `event_id` (the original plan) | Common pattern | An event removed by a correction is never deleted, so it is counted forever |
 | **Replace each changed game** | The result always equals a full rebuild | Rewrites about 300 rows per changed game |
 | Rebuild everything | Simplest | Slower every season |
 
