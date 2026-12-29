@@ -37,7 +37,7 @@ build-backend = "hatchling.build"
 packages = ["ingest/rink"]
 
 [tool.pytest.ini_options]
-testpaths = ["ingest/tests"]
+testpaths = ["ingest/tests", ".github/scripts"]
 
 [tool.ruff]
 line-length = 100
