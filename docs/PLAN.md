@@ -117,6 +117,7 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 | `int_events__enriched` | One row per game event | Adds game seconds elapsed, score state, strength state (5v5, PP, SH, EN), and coordinates normalized to one attacking direction |
 | `int_shifts__cleaned` | One row per player shift | Fixes overlapping and zero-length shifts; flags goalies |
 | `int_events__players_on_ice` | One row per event × skater on ice | Range join of event time to shift start/end. Document the boundary rule (a shift ending at the second of a faceoff) in an ADR |
+| `int_shots__features` | One row per unblocked shot | Distance, angle, shot type, rebound and rush, the inputs to xG (ADR 0014) |
 | `int_shots__xg` | One row per unblocked shot | Simple, documented xG: logistic regression on distance, angle, shot type, rebound and rush flags, trained once in Python and applied in SQL from seeded coefficients |
 
 ### Marts: dimensions
