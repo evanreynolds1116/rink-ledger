@@ -114,6 +114,12 @@ that it still joins to play-by-play on `eventId`.
 - No `raw.landing` table and no extra call per game. The `landing` endpoint
   stays out of `rink load`.
 - `docs/PLAN.md` is updated to match.
-- Not yet verified, and to check during the Phase 1 backfill: shootout events
-  and how a shootout winner shows in the final score, playoff games
-  (`gameType = 3`), and whether the 2023-24 seasons have the same shape.
+- **Checked on 2026-12-29**, before the Phase 1 backfill, on one 2023-24
+  shootout game (2023020005) and one 2023-24 playoff game (2023030141):
+  - Both have the same play-by-play and boxscore shape as the sample game.
+  - A shootout win adds exactly one goal to the winner's final score. Shootout
+    goals are separate events with `periodType = SO`, so a goals-match-score test
+    must leave them out and add one for the winner.
+  - Shootout games add event type 523 `shootout-complete`, and shootout goals
+    have `situationCode` values such as `1010`.
+- Still to verify: what `situationCode` means (strength-state ADR).

@@ -1,14 +1,23 @@
-"""Command-line entry point: `rink load --season 20252026`.
-
-Phase 0 only parses and validates arguments. The loaders arrive in Phase 1.
-"""
+"""Command-line entry point: `rink load --season 20252026`."""
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import re
 import sys
+import uuid
+
+import duckdb
+import httpx
+
+from rink.client import NhlClient
+from rink.loaders import RawStore
+from rink.pipeline import LoadAborted, Loader
+
+# Shared with dbt/profiles.yml so both use the same warehouse file.
+DEFAULT_DATABASE = "rink_ledger.duckdb"
 
 SEASON_PATTERN = re.compile(r"^(\d{4})(\d{4})$")
 
@@ -37,7 +46,9 @@ def build_parser() -> argparse.ArgumentParser:
     load = commands.add_parser("load", help="Load raw data for a season or a date.")
     target = load.add_mutually_exclusive_group(required=True)
     target.add_argument("--season", type=season, help="Season id, e.g. 20252026.")
-    target.add_argument("--date", type=iso_date, help="Single date, e.g. 2026-12-11.")
+    target.add_argument(
+        "--date", type=iso_date, help="Load this date and re-pull the 7 days before it."
+    )
     load.add_argument(
         "--backfill",
         action="store_true",
@@ -46,12 +57,33 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def load(args: argparse.Namespace) -> int:
+    database = os.environ.get("RINK_DUCKDB_PATH", DEFAULT_DATABASE)
+    run_id = uuid.uuid4().hex
+    with (
+        duckdb.connect(database) as con,
+        httpx.Client(timeout=30, follow_redirects=True) as http,
+    ):
+        loader = Loader(NhlClient(http), RawStore(con, run_id), today=dt.date.today())
+        try:
+            if args.season:
+                loader.load_season(args.season, backfill=args.backfill)
+            else:
+                loader.load_date(args.date)
+        except LoadAborted as exc:
+            print(f"Stopped early: {exc}. Run the same command to continue.", file=sys.stderr)
+            return 1
+        finally:
+            print(f"run {run_id} -> {database}: {dict(loader.outcomes)}")
+    return 1 if loader.outcomes["failed"] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    if args.command == "load":
-        print("rink load is not implemented yet (Phase 1).", file=sys.stderr)
-        return 2
-    return 1
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.backfill and args.date:
+        parser.error("--backfill only applies to --season; --date always re-pulls")
+    return load(args)
 
 
 if __name__ == "__main__":
