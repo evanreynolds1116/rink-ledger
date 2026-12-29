@@ -1,0 +1,67 @@
+# Publishes the dbt docs site to GitHub Pages on every push to main.
+# CI on pull requests also reads manifest.json from the site, to work out which
+# models a pull request changes.
+name: docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RINK_DUCKDB_PATH: ${{ github.workspace }}/ci.duckdb
+      DBT_PROJECT_DIR: dbt
+      DBT_PROFILES_DIR: dbt
+    steps:
+      - uses: actions/checkout@v7
+
+      # setup-uv publishes no major-version tag, so pin the full version.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - run: uv sync --locked
+
+      - name: Load fixtures into a fresh DuckDB
+        run: uv run python ingest/scripts/load_fixtures.py
+
+      # Column types in the docs come from the built tables.
+      - name: Build models and docs
+        run: |
+          uv run dbt deps
+          uv run dbt build
+          uv run dbt docs generate
+
+      - name: Collect the site
+        run: |
+          mkdir site
+          cp dbt/target/index.html dbt/target/manifest.json dbt/target/catalog.json site/
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
