@@ -1,0 +1,23 @@
+version: 2
+
+snapshots:
+  - name: snap_player_team
+    description: >
+      Changes to who is on which roster: trades, call-ups and waivers, from the first
+      run on. Cannot be rebuilt from raw data alone (ADR 0010). Grain: one row per player
+      per period on a team's roster.
+    columns:
+      - name: dbt_scd_id
+        description: Primary key, set by dbt.
+        data_tests: [unique, not_null]
+      - name: player_id
+        description: NHL player id.
+        data_tests: [not_null]
+      - name: team_abbrev
+        description: The team whose roster the player was on.
+        data_tests: [not_null]
+      - name: dbt_valid_from
+        description: When the roster showing this was first loaded (UTC).
+        data_tests: [not_null]
+      - name: dbt_valid_to
+        description: When the player left the roster or changed team. Null if still on it.
