@@ -1,0 +1,13 @@
+term,coefficient
+intercept,-0.449624
+distance_feet,-0.061333
+angle_degrees,-0.017115
+is_snap,0.352351
+is_slap,0.506027
+is_backhand,-0.458408
+is_deflected,-0.862001
+is_other_type,-0.54673
+is_rebound,0.497474
+is_quick_follow_up,-1.600293
+is_rush,0.203107
+is_power_play,0.293659

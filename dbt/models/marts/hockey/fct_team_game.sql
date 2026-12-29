@@ -75,6 +75,7 @@ attempts_by_side as (
             as is_unblocked_attempt,
         attempts.is_official_shot_on_goal,
         attempts.is_goal,
+        attempts.xg,
         attempts.strength_state = '5v5' as is_5v5,
         attempts.strength_category = 'power_play' as is_power_play
     from team_games
@@ -96,6 +97,11 @@ shooting as (
         count(*) filter (where is_against and is_official_shot_on_goal) as shots_on_goal_against,
         count(*) filter (where is_for and is_goal) as goals_for,
         count(*) filter (where is_against and is_goal) as goals_against,
+        coalesce(sum(xg) filter (where is_for), 0) as xg_for,
+        coalesce(sum(xg) filter (where is_against), 0) as xg_against,
+        count(*) filter (where is_for and is_goal and xg is not null) as goals_with_xg_for,
+        count(*) filter (where is_against and is_goal and xg is not null)
+            as goals_with_xg_against,
         count(*) filter (where is_for and is_5v5) as shot_attempts_for_5v5,
         count(*) filter (where is_against and is_5v5) as shot_attempts_against_5v5,
         count(*) filter (where is_for and is_unblocked_attempt and is_5v5)
@@ -108,6 +114,8 @@ shooting as (
             as shots_on_goal_against_5v5,
         count(*) filter (where is_for and is_goal and is_5v5) as goals_for_5v5,
         count(*) filter (where is_against and is_goal and is_5v5) as goals_against_5v5,
+        coalesce(sum(xg) filter (where is_for and is_5v5), 0) as xg_for_5v5,
+        coalesce(sum(xg) filter (where is_against and is_5v5), 0) as xg_against_5v5,
         count(*) filter (where is_for and is_goal and is_power_play) as power_play_goals_for,
         count(*) filter (where is_against and is_goal and is_power_play)
             as power_play_goals_against
@@ -150,6 +158,10 @@ select
     shooting.shots_on_goal_against,
     shooting.goals_for,
     shooting.goals_against,
+    shooting.xg_for,
+    shooting.xg_against,
+    shooting.goals_with_xg_for,
+    shooting.goals_with_xg_against,
     shooting.shot_attempts_for_5v5,
     shooting.shot_attempts_against_5v5,
     shooting.unblocked_attempts_for_5v5,
@@ -158,6 +170,8 @@ select
     shooting.shots_on_goal_against_5v5,
     shooting.goals_for_5v5,
     shooting.goals_against_5v5,
+    shooting.xg_for_5v5,
+    shooting.xg_against_5v5,
     shooting.power_play_goals_for,
     shooting.power_play_goals_against
 from team_games

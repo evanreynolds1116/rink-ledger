@@ -39,4 +39,4 @@ charts. The sources overlap, and each leaves something out:
   those games' ice time out.
 - 5v5 ice time is not here yet, so 5v5 counts can give percentages but not per-60
   rates.
-- Expected goals will be added with `int_shots__xg`.
+- Expected goals come from `int_shots__xg` (ADR 0015).

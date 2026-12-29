@@ -85,7 +85,9 @@ shooting as (
         game_id,
         shooter_player_id as player_id,
         count(*) filter (where strength_category != 'penalty_shot') as shot_attempts,
-        count(*) filter (where is_official_shot_on_goal) as shots_on_goal
+        count(*) filter (where is_official_shot_on_goal) as shots_on_goal,
+        sum(xg) as xg,
+        count(*) filter (where is_goal and xg is not null) as goals_with_xg
     from attempts
     where strength_category != 'shootout'
     group by 1, 2
@@ -102,6 +104,7 @@ on_ice_attempts as (
         attempts.is_unblocked_attempt,
         attempts.is_official_shot_on_goal,
         attempts.is_goal,
+        attempts.xg,
         attempts.strength_state = '5v5' as is_5v5
     from on_ice
     inner join attempts on on_ice.event_id = attempts.event_id
@@ -121,6 +124,7 @@ skater_attempts as (
         on_ice_attempts.is_unblocked_attempt,
         on_ice_attempts.is_official_shot_on_goal,
         on_ice_attempts.is_goal,
+        on_ice_attempts.xg,
         on_ice_attempts.is_5v5
     from player_games
     inner join charted_games on player_games.game_id = charted_games.game_id
@@ -145,6 +149,8 @@ on_ice_totals as (
         count(*) filter (where is_against and is_official_shot_on_goal) as shots_on_goal_against,
         count(*) filter (where is_for and is_goal) as goals_for,
         count(*) filter (where is_against and is_goal) as goals_against,
+        coalesce(sum(xg) filter (where is_for), 0) as xg_for,
+        coalesce(sum(xg) filter (where is_against), 0) as xg_against,
         count(*) filter (where is_for and is_5v5) as shot_attempts_for_5v5,
         count(*) filter (where is_against and is_5v5) as shot_attempts_against_5v5,
         count(*) filter (where is_for and is_unblocked_attempt and is_5v5)
@@ -156,7 +162,9 @@ on_ice_totals as (
         count(*) filter (where is_against and is_official_shot_on_goal and is_5v5)
             as shots_on_goal_against_5v5,
         count(*) filter (where is_for and is_goal and is_5v5) as goals_for_5v5,
-        count(*) filter (where is_against and is_goal and is_5v5) as goals_against_5v5
+        count(*) filter (where is_against and is_goal and is_5v5) as goals_against_5v5,
+        coalesce(sum(xg) filter (where is_for and is_5v5), 0) as xg_for_5v5,
+        coalesce(sum(xg) filter (where is_against and is_5v5), 0) as xg_against_5v5
     from skater_attempts
     group by 1, 2
 
@@ -189,6 +197,8 @@ select
     coalesce(scoring.goals + scoring.primary_assists + scoring.secondary_assists, 0) as points,
     coalesce(shooting.shot_attempts, 0) as shot_attempts,
     coalesce(shooting.shots_on_goal, 0) as shots_on_goal,
+    coalesce(shooting.xg, 0) as xg,
+    coalesce(shooting.goals_with_xg, 0) as goals_with_xg,
     player_games.hits,
     player_games.blocked_shots,
     player_games.penalty_minutes,
@@ -208,6 +218,8 @@ select
     on_ice_totals.shots_on_goal_against as on_ice_shots_on_goal_against,
     on_ice_totals.goals_for as on_ice_goals_for,
     on_ice_totals.goals_against as on_ice_goals_against,
+    on_ice_totals.xg_for as on_ice_xg_for,
+    on_ice_totals.xg_against as on_ice_xg_against,
     on_ice_totals.shot_attempts_for_5v5 as on_ice_shot_attempts_for_5v5,
     on_ice_totals.shot_attempts_against_5v5 as on_ice_shot_attempts_against_5v5,
     on_ice_totals.unblocked_attempts_for_5v5 as on_ice_unblocked_attempts_for_5v5,
@@ -215,7 +227,9 @@ select
     on_ice_totals.shots_on_goal_for_5v5 as on_ice_shots_on_goal_for_5v5,
     on_ice_totals.shots_on_goal_against_5v5 as on_ice_shots_on_goal_against_5v5,
     on_ice_totals.goals_for_5v5 as on_ice_goals_for_5v5,
-    on_ice_totals.goals_against_5v5 as on_ice_goals_against_5v5
+    on_ice_totals.goals_against_5v5 as on_ice_goals_against_5v5,
+    on_ice_totals.xg_for_5v5 as on_ice_xg_for_5v5,
+    on_ice_totals.xg_against_5v5 as on_ice_xg_against_5v5
 from player_games
 inner join games on player_games.game_id = games.game_id
 left join players

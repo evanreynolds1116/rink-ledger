@@ -257,10 +257,81 @@ models:
         description: 5 to 10 seconds after play outside the offensive zone.
         data_tests: [not_null]
       - name: strength_category
-        description: Strength in broad groups (ADR 0003). Not a model input.
+        description: Strength in broad groups (ADR 0003). The model uses power_play (ADR 0015).
         data_tests: [not_null]
 
+  - name: int_shots__xg
+    description: >
+      Expected goals (xG): the chance that a shot scores, from a logistic regression
+      trained in `dbt/analyses/xg_model.ipynb` (ADR 0015). Grain: one row per unblocked
+      shot attempt.
+    columns:
+      - name: event_id
+        description: Primary key; the same shot in int_shots__features.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_shots__features')
+                field: event_id
+      - name: is_goal
+        description: Whether it scored.
+        data_tests: [not_null]
+      - name: is_xg_eligible
+        description: Whether the model covers the shot. If not, xg is null (ADR 0014).
+        data_tests: [not_null]
+      - name: xg
+        description: Chance of scoring, from 0 to 1.
+        data_tests:
+          - not_null:
+              config:
+                where: is_xg_eligible
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
 unit_tests:
+  # Each row's inputs cancel out to log odds of 0, a chance of one half, only if every
+  # coefficient goes with its own input.
+  - name: each_xg_coefficient_goes_with_its_input
+    model: int_shots__xg
+    given:
+      - input: ref('xg_coefficients')
+        rows:
+          - {term: intercept, coefficient: 1}
+          - {term: distance_feet, coefficient: -0.5}
+          - {term: angle_degrees, coefficient: 0.25}
+          - {term: is_snap, coefficient: 2}
+          - {term: is_slap, coefficient: 4}
+          - {term: is_backhand, coefficient: 8}
+          - {term: is_deflected, coefficient: 16}
+          - {term: is_other_type, coefficient: 32}
+          - {term: is_rebound, coefficient: 64}
+          - {term: is_quick_follow_up, coefficient: 128}
+          - {term: is_rush, coefficient: 256}
+          - {term: is_power_play, coefficient: 512}
+      - input: ref('int_shots__features')
+        rows:
+          - {event_id: wrist, shot_type_group: wrist, distance_feet: 4, angle_degrees: 4, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
+          - {event_id: snap, shot_type_group: snap, distance_feet: 134, angle_degrees: 0, is_rebound: true, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
+          - {event_id: slap, shot_type_group: slap, distance_feet: 266, angle_degrees: 0, is_rebound: false, is_quick_follow_up: true, is_rush: false, strength_category: short_handed, is_xg_eligible: true}
+          - {event_id: backhand, shot_type_group: backhand, distance_feet: 530, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: true, strength_category: even_strength, is_xg_eligible: true}
+          - {event_id: deflected, shot_type_group: deflected, distance_feet: 1058, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: power_play, is_xg_eligible: true}
+          - {event_id: other, shot_type_group: other, distance_feet: 66, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
+          # An empty net, for example.
+          - {event_id: not_covered, shot_type_group: wrist, distance_feet: 4, angle_degrees: 4, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: false}
+    expect:
+      rows:
+        - {event_id: wrist, xg: 0.5}
+        - {event_id: snap, xg: 0.5}
+        - {event_id: slap, xg: 0.5}
+        - {event_id: backhand, xg: 0.5}
+        - {event_id: deflected, xg: 0.5}
+        - {event_id: other, xg: 0.5}
+        - {event_id: not_covered, xg: null}
+
   - name: shot_features_describe_the_shot_and_the_play_before_it
     model: int_shots__features
     given:

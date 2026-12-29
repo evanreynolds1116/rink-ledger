@@ -262,6 +262,10 @@ models:
           Feet from center ice toward the net at x = 89. For a blocked shot this is
           where it was blocked, not where it was taken.
         data_tests: [not_null]
+      - name: xg
+        description: >
+          Expected goals, the chance of scoring from 0 to 1 (ADR 0015). Null for blocked
+          shots, shootouts, penalty shots, empty nets and goals with no shot type.
 
   - name: dim_player
     description: >
@@ -496,15 +500,18 @@ unit_tests:
           - {event_id: block, event_type_id: 508, shooting_player_id: 8, reason: blocked}
           - {event_id: teammate, event_type_id: 508, shooting_player_id: 8, reason: teammate-blocked}
           - {event_id: faceoff, event_type_id: 502}
+      - input: ref('int_shots__xg')
+        rows:
+          - {event_id: goal, xg: 0.25}
     expect:
       rows:
-        - {event_id: goal, funnel_stage: goal, is_official_shot_on_goal: true, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null}
-        - {event_id: untyped_goal, funnel_stage: goal, is_official_shot_on_goal: false, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null}
-        - {event_id: shootout_goal, funnel_stage: goal, is_official_shot_on_goal: false, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null}
-        - {event_id: save, funnel_stage: saved, is_official_shot_on_goal: true, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null}
-        - {event_id: miss, funnel_stage: missed, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: wide-left}
-        - {event_id: block, funnel_stage: blocked, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null}
-        - {event_id: teammate, funnel_stage: blocked, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: true, miss_reason: null}
+        - {event_id: goal, funnel_stage: goal, is_official_shot_on_goal: true, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null, xg: 0.25}
+        - {event_id: untyped_goal, funnel_stage: goal, is_official_shot_on_goal: false, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null, xg: null}
+        - {event_id: shootout_goal, funnel_stage: goal, is_official_shot_on_goal: false, shooter_player_id: 7, is_blocked_by_teammate: false, miss_reason: null, xg: null}
+        - {event_id: save, funnel_stage: saved, is_official_shot_on_goal: true, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null, xg: null}
+        - {event_id: miss, funnel_stage: missed, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: wide-left, xg: null}
+        - {event_id: block, funnel_stage: blocked, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: false, miss_reason: null, xg: null}
+        - {event_id: teammate, funnel_stage: blocked, is_official_shot_on_goal: false, shooter_player_id: 8, is_blocked_by_teammate: true, miss_reason: null, xg: null}
 
   - name: franchise_name_is_the_latest_team_name
     model: dim_team

@@ -52,7 +52,7 @@ The first rush rule pointed the wrong way.
 - The rush effect is small. Training keeps the flag only if it improves predictions on
   shots the model has not seen.
 - Strength is not in the plan's inputs. Power-play shots score 1.18 times as often as
-  others from the same spot, so training also tests adding it.
+  others from the same spot, so training also tests adding it (ADR 0015 does).
 - The cut-offs were chosen from the same seasons the model will be trained on. With this
   many shots, that should matter little.
 - The feed has no passes or traffic in front of the net, so the model cannot see them.
