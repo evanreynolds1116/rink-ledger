@@ -34,3 +34,23 @@ sources:
       - name: boxscore
         description: One row per finished game per version.
         columns: *raw_columns
+
+      - name: shifts
+        description: >
+          One row per finished game per version. Some games have no shift chart, and so
+          no row (ADR 0008).
+        columns: *raw_columns
+
+      - name: rosters
+        description: >
+          One row per team and season per version, keyed like `DET-20262027`. Current
+          season only (ADR 0008).
+        columns: *raw_columns
+
+      - name: players
+        description: One row per player. Pulled once, when the player first appears.
+        columns: *raw_columns
+
+      - name: standings
+        description: One row per date per version.
+        columns: *raw_columns

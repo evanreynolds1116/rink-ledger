@@ -204,7 +204,139 @@ models:
       - name: goalie_in_net_id
         description: Goalie scored on. Null for an empty net.
 
+  - name: stg_nhl__shifts
+    description: >
+      Shifts as the league charts them, without the goal markers mixed into the same
+      feed. Can hold repeated shifts, and some games have none (ADR 0008). Grain: one
+      row per charted shift.
+    columns:
+      - name: shift_id
+        description: Primary key, the league's id for the chart row.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: NHL game id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_nhl__games')
+                field: game_id
+      - name: player_id
+        description: NHL player id. Goalies have shifts too.
+        data_tests: [not_null]
+      - name: team_id
+        description: Team the player was playing for.
+        data_tests: [not_null]
+      - name: shift_number
+        description: The player's shift count in the game.
+      - name: period_number
+        description: 1 to 3 in regulation, 4 and up in overtime.
+        data_tests: [not_null]
+      - name: start_seconds
+        description: Seconds into the period when the shift started.
+        data_tests: &period_clock
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1200
+      - name: end_seconds
+        description: Seconds into the period when the shift ended.
+        data_tests: *period_clock
+      - name: duration_seconds
+        description: Length as charted. Does not always equal end minus start.
+
+  - name: stg_nhl__rosters
+    description: >
+      Who is on each team's roster in the latest pull. Current season only; not a
+      history (ADR 0008). Grain: one row per player per team and season.
+    columns:
+      - name: roster_player_id
+        description: Primary key, `<team>-<season>-<player_id>`.
+        data_tests: [unique, not_null]
+      - name: team_abbrev
+        description: Three-letter team code, for example DET.
+        data_tests: [not_null]
+      - name: season_id
+        description: Season as two years, for example 20262027.
+        data_tests: [not_null]
+      - name: player_id
+        description: NHL player id.
+        data_tests: [not_null]
+      - name: position_code
+        description: C, L, R, D or G.
+        data_tests: &position
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [C, L, R, D, G]
+      - name: _loaded_at
+        description: When this version of the roster was first seen (UTC).
+
+  - name: stg_nhl__players
+    description: >
+      Player bios as of the day each was loaded. The bio's current team is left out on
+      purpose, because it goes stale (ADR 0008). Grain: one row per player.
+    columns:
+      - name: player_id
+        description: NHL player id.
+        data_tests: [unique, not_null]
+      - name: first_name
+        description: First name.
+        data_tests: [not_null]
+      - name: last_name
+        description: Last name.
+        data_tests: [not_null]
+      - name: position_code
+        description: C, L, R, D or G.
+        data_tests: *position
+      - name: shoots_catches
+        description: L or R. The catching hand for goalies.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [L, R]
+      - name: birth_date
+        description: Date of birth.
+        data_tests: [not_null]
+      - name: draft_overall_pick
+        description: Overall draft pick. Null if undrafted.
+
+  - name: stg_nhl__standings
+    description: >
+      League standings on each pulled date. Grain: one row per team per date.
+    columns:
+      - name: standings_team_id
+        description: Primary key, `<date>-<team>`.
+        data_tests: [unique, not_null]
+      - name: standings_date
+        description: The date the standings are for.
+        data_tests: [not_null]
+      - name: team_abbrev
+        description: Three-letter team code.
+        data_tests: [not_null]
+      - name: points
+        description: Two for a win, one for an overtime or shootout loss.
+        data_tests: [not_null]
+      - name: overtime_losses
+        description: Losses in overtime or a shootout.
+
 unit_tests:
+  - name: shifts_come_from_the_latest_chart_without_goal_markers
+    model: stg_nhl__shifts
+    given:
+      - input: source('nhl', 'shifts')
+        rows:
+          - game_id: 1
+            _loaded_at: 2026-01-01 05:00:00
+            payload: '{"data": [{"id": 10, "typeCode": 517, "playerId": 7, "period": 1, "startTime": "00:00", "endTime": "00:30", "duration": "00:30"}]}'
+          - game_id: 1
+            _loaded_at: 2026-01-02 05:00:00
+            payload: '{"data": [{"id": 11, "typeCode": 517, "playerId": 7, "period": 2, "startTime": "01:05", "endTime": "02:00", "duration": "00:55"}, {"id": 12, "typeCode": 505, "playerId": 7, "period": 2, "startTime": "01:30", "endTime": "01:30", "duration": null}]}'
+    expect:
+      rows:
+        - {shift_id: 11, player_id: 7, period_number: 2, start_seconds: 65, end_seconds: 120, duration_seconds: 55}
+
   - name: events_use_latest_version_and_convert_fields
     description: A corrected game replaces the earlier version, and the clock becomes seconds.
     model: stg_nhl__events
