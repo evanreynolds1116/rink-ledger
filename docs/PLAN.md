@@ -187,7 +187,7 @@ No PR merges unless ingestion tests, `dbt build` and SQL lint all pass.
 1. Install with uv; run ruff and pytest.
 2. Run SQLFluff on changed models.
 3. Load fixture data into a fresh DuckDB file.
-4. `dbt build --select state:modified+` against the production manifest, falling back to a full build.
+4. `dbt build --select @state:modified` against the manifest published from `main`, falling back to a full build. The CI database starts empty, so `@` also builds what the changed models read from.
 5. `mf validate-configs` for the semantic layer.
 6. Post a short summary comment on the PR.
 
@@ -215,7 +215,7 @@ Done when CI passes on an empty project and every endpoint has a fixture.
 - [x] `dim_game`, `dim_team`, `dim_date`, `dim_event_type`
 - [x] Incremental `fct_events` and `fct_shot_attempts`, with funnel stage
 - [x] Singular test: event goals match boxscore scores
-- [ ] Full CI as specified; dbt docs published to GitHub Pages
+- [x] Full CI as specified; dbt docs published to GitHub Pages
 
 Done when a fresh clone can run `rink load --season ...` then `dbt build` with no failures, and the docs site shows the lineage graph.
 

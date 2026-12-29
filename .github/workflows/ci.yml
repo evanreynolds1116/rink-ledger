@@ -1,9 +1,8 @@
 # Runs on every pull request and on pushes to main.
 # Installs everything, lints, tests, and builds the dbt project on one real
-# game from the saved fixtures. Still to come, per docs/PLAN.md:
-#   - dbt build --select state:modified+ against the prod manifest (Phase 1)
-#   - a summary comment on the PR                                  (Phase 1)
-#   - mf validate-configs for the semantic layer                   (Phase 3)
+# game from the saved fixtures. On a pull request, dbt builds only the models it
+# changes and what depends on them, and a comment sums up the result.
+# Still to come, per docs/PLAN.md: mf validate-configs (Phase 3).
 name: ci
 
 on:
@@ -22,12 +21,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write # for the summary comment
     env:
       RINK_DUCKDB_PATH: ${{ github.workspace }}/ci.duckdb
       DBT_PROJECT_DIR: dbt
       DBT_PROFILES_DIR: dbt
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the parent commit, to see what the pull request changes
 
       # setup-uv publishes no major-version tag, so pin the full version.
       - uses: astral-sh/setup-uv@v10.4.2
@@ -56,5 +60,44 @@ jobs:
       - name: SQLFluff
         run: uv run sqlfluff lint dbt/models dbt/tests
 
+      # Compare with the manifest that docs.yml publishes from main.
+      - name: Choose what to build
+        id: scope
+        env:
+          MANIFEST_URL: https://evanreynolds1116.github.io/rink-ledger/manifest.json
+          STATE_DIR: ${{ runner.temp }}/main-state
+        run: |
+          build_everything() {
+            echo "scope=everything ($1)" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            build_everything "push to main"
+          fi
+          # dbt cannot see these affect models: loader, fixtures, versions, dbt settings.
+          if git diff --name-only HEAD^1 HEAD |
+            grep -qE '^(ingest/|\.github/|pyproject\.toml$|uv\.lock$|dbt/[^/]+$)'; then
+            build_everything "more than models changed"
+          fi
+          mkdir -p "$STATE_DIR"
+          curl -fsSL --retry 2 -o "$STATE_DIR/manifest.json" "$MANIFEST_URL" ||
+            build_everything "no manifest from main"
+          # The database starts empty, so `@` also builds everything that the changed
+          # models, and the models after them, read from.
+          echo "scope=changed models, with what they feed and what they need" >> "$GITHUB_OUTPUT"
+          echo "args=--select @state:modified --indirect-selection buildable --state $STATE_DIR" >> "$GITHUB_OUTPUT"
+
       - name: dbt build
-        run: uv run dbt build
+        run: uv run dbt build ${{ steps.scope.outputs.args }}
+
+      # Pull requests from forks get a read-only token, so they cannot comment.
+      - name: Summarize on the pull request
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE: ${{ steps.scope.outputs.scope || 'not reached' }}
+        run: |
+          uv run python .github/scripts/dbt_summary.py dbt/target/run_results.json "$SCOPE" > summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment ${{ github.event.number }} --body-file summary.md --edit-last --create-if-none
