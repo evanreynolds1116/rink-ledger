@@ -107,7 +107,7 @@ The warehouse is a Kimball star schema. Every model's YAML states its grain in o
 
 ### Staging (views, one per raw table)
 
-Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
+Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest load per natural key. No joins and no business logic. Models: `stg_nhl__games`, `stg_nhl__seasons`, `stg_nhl__events`, `stg_nhl__shifts`, `stg_nhl__rosters`, `stg_nhl__players`, `stg_nhl__standings`, `stg_nhl__boxscores` (final scores, to check events against), `stg_nhl__goal_credits` (one row per goal event with scorer, assists and goalie, from play-by-play; ADR 0001).
 
 ### Intermediate
 
@@ -123,7 +123,7 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 | Model | Grain | Notes |
 | --- | --- | --- |
 | `dim_player` | One row per player per period of team membership (SCD2) | Built from `snap_player_team`; has `valid_from`, `valid_to`, `is_current` |
-| `dim_team` | One row per franchise | Includes conference and division |
+| `dim_team` | One row per NHL team id | Includes franchise, conference and division (ADR 0005) |
 | `dim_game` | One row per game | Season, game type, venue, final score, OT/SO flag |
 | `dim_date` | One row per calendar date | Generated with a macro; season and week attributes |
 | `dim_event_type` | One row per event type | From a seed; flags for Corsi, Fenwick and on-goal |
@@ -212,7 +212,7 @@ Done when CI passes on an empty project and every endpoint has a fixture.
 - [ ] Ingest schedule, play-by-play and boxscore for 2023-24 through 2025-26, plus the current season so far
 - [x] Staging models with source tests and freshness
 - [x] `int_events__enriched` with the `strength_state` and `normalize_coords` macros and their unit tests
-- [ ] `dim_game`, `dim_team`, `dim_date`, `dim_event_type`
+- [x] `dim_game`, `dim_team`, `dim_date`, `dim_event_type`
 - [ ] Incremental `fct_events` and `fct_shot_attempts`, with funnel stage
 - [ ] Singular test: event goals match boxscore scores
 - [ ] Full CI as specified; dbt docs published to GitHub Pages

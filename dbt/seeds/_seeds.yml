@@ -1,0 +1,37 @@
+version: 2
+
+seeds:
+  - name: nhl_teams
+    description: >
+      Teams that have played since 2023-24. Names and franchise ids are from the
+      league's stats API (`/stats/rest/en/team`), conference and division from its
+      standings, both read on 2026-12-29. Add a row when a team is added, moves or
+      is renamed; a relationships test on dim_game fails until you do.
+    config:
+      column_types:
+        team_id: integer
+        franchise_id: integer
+    columns:
+      - name: team_id
+        data_tests: [unique, not_null]
+      - name: conference
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Eastern, Western]
+      - name: division
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Atlantic, Metropolitan, Central, Pacific]
+
+  - name: nhl_event_types
+    description: >
+      Play-by-play event types seen in the API, with the flags that sort shots into
+      attempts, unblocked attempts, shots on goal and goals.
+    config:
+      column_types:
+        event_type_id: integer
+    columns:
+      - name: event_type_id
+        data_tests: [unique, not_null]

@@ -12,6 +12,11 @@ snapshot-paths: ["snapshots"]
 
 clean-targets: ["target", "dbt_packages"]
 
+# dim_date covers these dates, both included. Extend the end each summer.
+vars:
+  dim_date_start: "2023-07-01"
+  dim_date_end: "2027-06-30"
+
 # Layer defaults. Individual models override these where the plan says so
 # (for example, incremental facts).
 models:
