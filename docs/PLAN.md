@@ -138,7 +138,7 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 | `fct_shifts` | One row per player shift | Incremental |
 | `fct_player_game` | One row per player per game | Table; TOI, on-ice CF/CA, xGF/xGA, points |
 | `fct_team_game` | One row per team per game | Table; feeds standings and team trends |
-| `fct_scoring_changes` | One row per detected credit change | Built from `snap_goal_credits` |
+| `fct_scoring_changes` | One row per detected credit change | Built from `snap_goal_credits` (ADR 0013) |
 
 ### Snapshots
 
@@ -224,8 +224,8 @@ Done when a fresh clone can run `rink load --season ...` then `dbt build` with n
 
 - [ ] Ingest shifts, rosters and player bios
 - [x] `int_shifts__cleaned` and `int_events__players_on_ice`, with an ADR on the time-boundary rule
-- [ ] Snapshots `snap_player_team` and `snap_goal_credits`
-- [ ] `dim_player` (SCD2), `fct_shifts`, `fct_player_game`, `fct_team_game`, `fct_scoring_changes`
+- [x] Snapshots `snap_player_team` and `snap_goal_credits`
+- [x] `dim_player` (SCD2), `fct_shifts`, `fct_player_game`, `fct_team_game`, `fct_scoring_changes`
 - [ ] Simple xG model in `int_shots__xg`, with the training notebook in `analyses/`
 - [ ] Nightly workflow live against MotherDuck
 

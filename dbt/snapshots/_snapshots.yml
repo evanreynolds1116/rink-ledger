@@ -21,3 +21,27 @@ snapshots:
         data_tests: [not_null]
       - name: dbt_valid_to
         description: When the player left the roster or changed team. Null if still on it.
+
+  - name: snap_goal_credits
+    description: >
+      Every version of who is credited on each goal, from the first run on, without
+      shootout goals (ADR 0013). Grain: one row per goal per period with the same credits.
+    columns:
+      - name: dbt_scd_id
+        description: Primary key, set by dbt.
+        data_tests: [unique, not_null]
+      - name: event_id
+        description: The goal.
+        data_tests: [not_null]
+      - name: scoring_player_id
+        description: Player credited with the goal.
+        data_tests: [not_null]
+      - name: assist1_player_id
+        description: Primary assist. Null if unassisted.
+      - name: assist2_player_id
+        description: Secondary assist. Null if there was none.
+      - name: dbt_valid_from
+        description: When the game version with these credits was loaded (UTC).
+        data_tests: [not_null]
+      - name: dbt_valid_to
+        description: When the credits changed or the goal was removed. Null if current.
