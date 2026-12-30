@@ -152,8 +152,8 @@ models:
 
   - name: fct_team_game
     description: >
-      Each team's result, goals and shots in every finished game (ADR 0011). Grain: one
-      row per team per game.
+      Each team's result, goals and shots in every finished game whose events are loaded
+      (ADR 0011). Grain: one row per team per game.
     columns:
       - name: team_game_id
         description: Primary key, `<game_id>-<team_id>`.
@@ -481,6 +481,7 @@ unit_tests:
         - {player_game_id: 2-7, player_key: 7-b, goals: 0, points: 0, shot_attempts: 0, shots_on_goal: 0, has_shift_data: false, on_ice_shot_attempts_for: null, on_ice_shot_attempts_against: null, on_ice_goals_for: null, on_ice_shot_attempts_for_5v5: null}
 
   - name: overtime_losses_earn_a_point_only_in_the_regular_season
+    description: Also checks that a finished game waits for its events before it gets rows.
     model: fct_team_game
     given:
       - input: ref('dim_game')
@@ -488,14 +489,17 @@ unit_tests:
           - {game_id: 1, game_type: regular_season, is_finished: true, home_team_id: 10, away_team_id: 20, home_score: 2, away_score: 1, went_to_overtime: true, went_to_shootout: true}
           - {game_id: 2, game_type: playoffs, is_finished: true, home_team_id: 10, away_team_id: 20, home_score: 0, away_score: 1, went_to_overtime: true, went_to_shootout: false}
           - {game_id: 3, game_type: regular_season, is_finished: false, home_team_id: 10, away_team_id: 20}
+          # Finished, but its events are not loaded yet.
+          - {game_id: 4, game_type: regular_season, is_finished: true, home_team_id: 10, away_team_id: 20, home_score: 2, away_score: 4, went_to_overtime: false, went_to_shootout: false}
       - input: ref('fct_shot_attempts')
         rows:
           - {event_id: a, game_id: 1, team_id: 10, strength_state: 5v5, strength_category: even_strength, is_unblocked_attempt: true, is_official_shot_on_goal: true, is_goal: true}
           - {event_id: b, game_id: 1, team_id: 20, strength_state: 5v4, strength_category: power_play, is_unblocked_attempt: true, is_official_shot_on_goal: true, is_goal: true}
           - {event_id: c, game_id: 1, team_id: 10, strength_state: 1v0, strength_category: shootout, is_unblocked_attempt: true, is_official_shot_on_goal: false, is_goal: true}
+          - {event_id: d, game_id: 2, team_id: 20, strength_state: 5v5, strength_category: even_strength, is_unblocked_attempt: true, is_official_shot_on_goal: true, is_goal: true}
     expect:
       rows:
         - {team_game_id: 1-10, result: win, standings_points: 2, final_score_for: 2, goals_for: 1, goals_against: 1, shot_attempts_for: 1, power_play_goals_against: 1}
         - {team_game_id: 1-20, result: overtime_loss, standings_points: 1, final_score_for: 1, goals_for: 1, goals_against: 1, shot_attempts_for: 1, power_play_goals_against: 0}
-        - {team_game_id: 2-10, result: loss, standings_points: null, final_score_for: 0, goals_for: 0, goals_against: 0, shot_attempts_for: 0, power_play_goals_against: 0}
-        - {team_game_id: 2-20, result: win, standings_points: null, final_score_for: 1, goals_for: 0, goals_against: 0, shot_attempts_for: 0, power_play_goals_against: 0}
+        - {team_game_id: 2-10, result: loss, standings_points: null, final_score_for: 0, goals_for: 0, goals_against: 1, shot_attempts_for: 0, power_play_goals_against: 0}
+        - {team_game_id: 2-20, result: win, standings_points: null, final_score_for: 1, goals_for: 1, goals_against: 0, shot_attempts_for: 1, power_play_goals_against: 0}

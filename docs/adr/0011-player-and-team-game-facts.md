@@ -32,6 +32,10 @@ charts. The sources overlap, and each leaves something out:
 7. **`fct_player_game` carries `player_key`,** the `dim_player` row for that date.
    `fct_shifts` does not: it loads incrementally, and loading an older game can change
    a player's keys (ADR 0010).
+8. **`fct_team_game` leaves a finished game out until its events are loaded.** Added on
+   2026-12-30. The first nightly run came after an afternoon game: the schedule had its
+   result, but its events were not due until the next night. Both teams got a row with
+   a result and no shots.
 
 ## Consequences
 
