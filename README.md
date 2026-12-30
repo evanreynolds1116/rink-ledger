@@ -5,6 +5,7 @@ warehouse with dbt. Hockey metrics are defined once in a semantic layer, and a d
 and an AI demo both read from it. It is a portfolio project for analytics engineering, so
 every design choice is written down.
 
+**[Open the dashboard](https://rink-ledger-fuhpayhmfcrohuxvso6szc.streamlit.app/)** ·
 **[Browse the models and lineage](https://evanreynolds1116.github.io/rink-ledger/)** ·
 **[What each metric means](docs/metrics.md)** ·
 **[Design decisions](docs/adr/)** ·
@@ -22,9 +23,9 @@ every design choice is written down.
 | Player shifts | 3.6 million |
 | dbt | 30 models, 430 tests, 48 metrics |
 
-> **Status:** everything below is built, and a [nightly run](#the-hosted-copy) keeps a
-> hosted copy up to date. Still to come: a public link to the dashboard. The
-> [plan](docs/PLAN.md) tracks it.
+> **Status:** everything below is built and live. A [nightly run](#the-hosted-copy) keeps a
+> hosted copy of the warehouse up to date; the dashboard shows games through December 28,
+> 2026. The [plan](docs/PLAN.md) tracks what is left.
 
 ## Architecture
 
@@ -164,8 +165,13 @@ On Windows, also set `PYTHONUTF8=1`, or `mf` stops when it prints an emoji.
 
 ## Dashboard
 
+**[Open it here](https://rink-ledger-fuhpayhmfcrohuxvso6szc.streamlit.app/).** If nobody has visited for 12 hours, it asks you to wake it, which
+takes a moment.
+
 Four pages in Streamlit: a shot map, 5v5 team trends, player cards and the shot funnel.
 Every number comes from the metrics above ([ADR 0018](docs/adr/0018-dashboard-tool.md)).
+
+To run it yourself:
 
 ```sh
 uv run streamlit run dashboard/app.py
