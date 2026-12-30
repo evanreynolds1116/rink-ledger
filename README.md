@@ -29,7 +29,7 @@ every design choice is written down.
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     api["NHL web API<br/>and shift reports"] -->|"Python loader"| raw[("Raw JSON<br/>every version kept")]
     subgraph dbt ["DuckDB, built and tested by dbt"]
         raw --> staging["Staging<br/>typed, renamed, latest version"]
