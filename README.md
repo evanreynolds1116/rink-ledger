@@ -22,9 +22,9 @@ every design choice is written down.
 | Player shifts | 3.6 million |
 | dbt | 30 models, 430 tests, 48 metrics |
 
-> **Status:** the warehouse, expected goals model, metrics, dashboard and AI demo are built.
-> Still to go live: the nightly run and a public link to the dashboard. The
-> [plan](docs/PLAN.md) tracks both.
+> **Status:** everything below is built, and a [nightly run](#the-hosted-copy) keeps a
+> hosted copy up to date. Still to come: a public link to the dashboard. The
+> [plan](docs/PLAN.md) tracks it.
 
 ## Architecture
 
