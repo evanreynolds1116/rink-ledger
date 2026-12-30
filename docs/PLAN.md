@@ -238,7 +238,7 @@ Done when a traded player's games attach to the right team on each date, and at 
 - [x] `docs/metrics.md` glossary
 - [ ] Streamlit dashboard (ADR 0018), built and then public: league shot map, team 5v5 trends, player cards, shot funnel by team
 - [x] AI query demo through MetricFlow, with three worked examples in the README
-- [ ] README polish: architecture diagram, design decisions, what you would do next
+- [x] README polish: architecture diagram, design decisions, what you would do next
 
 Done when the dashboard is public, every number on it traces to a defined metric, and the demo answers the README examples correctly.
 
