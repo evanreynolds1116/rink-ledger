@@ -1,25 +1,106 @@
 # Rink Ledger
 
-NHL play-by-play, shift and roster data turned into a tested Kimball warehouse
-with dbt, a semantic layer and a dashboard. A portfolio project for analytics
-engineering: every design choice is written down in [docs/adr/](docs/adr/).
+Four seasons of NHL play-by-play, shifts and rosters, turned into a tested Kimball
+warehouse with dbt. Hockey metrics are defined once in a semantic layer, and a dashboard
+and an AI demo both read from it. It is a portfolio project for analytics engineering, so
+every design choice is written down.
 
-**[Browse the models and lineage graph](https://evanreynolds1116.github.io/rink-ledger/)**
-(dbt docs, updated on every merge to `main`).
+**[Browse the models and lineage](https://evanreynolds1116.github.io/rink-ledger/)** ·
+**[What each metric means](docs/metrics.md)** ·
+**[Design decisions](docs/adr/)** ·
+**[Ask it a question](#ask-in-plain-english)**
 
-> Status: Phase 1 (games, events and shots) is done. Phase 2 (shifts, players and expected
-> goals) is under way. See [docs/PLAN.md](docs/PLAN.md).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/shot-map-dark.png">
+  <img src="docs/images/shot-map-light.png" alt="The dashboard's shot map. Unblocked 5v5 shots score most often from close in front of the net.">
+</picture>
 
-## Stack
+| Loaded so far | |
+| --- | --- |
+| Games | 4,817, from October 2023 through December 28, 2026 |
+| Events | 1.5 million, including 574,000 shot attempts |
+| Player shifts | 3.6 million |
+| dbt | 30 models, 430 tests, 48 metrics |
 
-DuckDB (MotherDuck for the hosted copy) · dbt Core + dbt-duckdb · Python 3.12
-with httpx and pydantic, packaged with uv · SQLFluff · GitHub Actions.
+> **Status:** the warehouse, expected goals model, metrics, dashboard and AI demo are built.
+> Still to go live: the nightly run and a public link to the dashboard. The
+> [plan](docs/PLAN.md) tracks both.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    api["NHL web API<br/>and shift reports"] -->|"Python loader"| raw[("Raw JSON<br/>every version kept")]
+    subgraph dbt ["DuckDB, built and tested by dbt"]
+        raw --> staging["Staging<br/>typed, renamed, latest version"]
+        staging --> intermediate["Intermediate<br/>strength, players on ice, xG"]
+        staging --> snapshots["Snapshots<br/>rosters, goal credits"]
+        intermediate --> marts["Marts<br/>facts and dimensions"]
+        staging --> marts
+        snapshots --> marts
+    end
+    marts --> metrics["MetricFlow<br/>each metric defined once"]
+    metrics -->|"saved results"| dashboard["Streamlit dashboard"]
+    metrics -->|"live queries"| ai["MCP server<br/>for AI assistants"]
+```
+
+Python only fetches and stores; all the logic is in dbt. GitHub Actions checks every pull
+request by building the changed models on a real saved game, so it needs no network access
+to the NHL and no database password.
+
+**Tools:** DuckDB · dbt Core · MetricFlow · Python 3.12, with httpx, pydantic and uv ·
+Streamlit · SQLFluff · GitHub Actions.
+
+## Design decisions worth a look
+
+Each one links to a short record of the options and why this one won.
+
+| Decision | Why |
+| --- | --- |
+| [Facts replace whole games](docs/adr/0007-incremental-facts.md) instead of merging events | A league correction can remove an event. A merge would keep counting it forever |
+| [Line changes have a tie-break rule](docs/adr/0009-shift-boundaries.md): faceoffs count players coming on, everything else counts players going off | Shifts often end in the same second as an event, and on-ice stats depend on who counts |
+| [A second source fills bad shift data](docs/adr/0012-shift-reports.md) | 487 games had missing or wrong shift charts. The league's printed reports had the right ones |
+| [Team history comes from games and rosters](docs/adr/0010-player-team-history.md) | Past rosters leave out traded players, but every boxscore lists who dressed |
+| [One row per team id, not per franchise](docs/adr/0005-team-dimension-grain.md) | Arizona became Utah in the middle of the data, and each season should keep its own name |
+| [Expected goals is a small logistic regression, scored in SQL](docs/adr/0015-xg-model.md) | Anyone can read it, and it was tested on a season it never trained on |
+| [The AI never writes SQL](docs/adr/0019-ai-demo.md) | It picks from defined metrics, so its numbers mean the same as the dashboard's |
+
+## Can the numbers be trusted?
+
+The warehouse rebuilds what the league publishes from raw events, then compares. Across
+all 4,817 games:
+
+| Rebuilt from events and shifts | Against the league's own figure |
+| --- | --- |
+| Goals | Equal for every team in every game |
+| Shots on goal | Equal for every team in every game |
+| Ice time | Within 5 seconds for all 192,659 player-games |
+| Plus/minus, from who was on the ice | Equal for 99.94% of 173,393 skater-games |
+| Expected goals, on the 2026-27 season held out of training | 3,660 expected, 3,674 scored |
+
+**Known limits**
+
+- Shot attempts (Corsi) have not been compared with the league's own totals, because its
+  stats API refused the queries.
+- Expected goals is too low within 5 feet of the net, and knows nothing about the shooter,
+  the goalie or the pass before the shot.
+- There is no 5v5 ice time yet, so points per 60 covers all strengths.
+- Takeaways drop by about a third after 2023-24, probably because the league changed how it
+  records them. Do not compare them across that line.
+
+## What I would do next
+
+1. **5v5 ice time,** so that per-60 rates can compare players in the same situation.
+2. **An outside check on shot attempts,** for example against another public shot dataset.
+3. **A better expected goals model near the net,** where it runs low.
+4. **A dashboard that refreshes with the nightly run,** instead of by a manual export.
+5. **A cloud warehouse target,** to compare the same models on BigQuery or Redshift.
 
 ## Run it locally
 
 ```sh
-uv sync                              # Python, dbt and lint tooling
-uv run pytest                        # ingestion tests, fixtures only, no network
+uv sync                              # Python, dbt, dashboard and lint tooling
+uv run pytest                        # saved files only, no network
 uv run python ingest/scripts/load_fixtures.py   # one real game, no network
 uv run dbt deps --project-dir dbt --profiles-dir dbt
 uv run dbt build --project-dir dbt --profiles-dir dbt
