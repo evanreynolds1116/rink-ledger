@@ -27,7 +27,7 @@ The default stack costs nothing to run and needs no cloud account to start. Each
 | Transform | dbt Core with the dbt-duckdb adapter | Industry standard; matches the posting | dbt Cloud developer plan for scheduled jobs |
 | Ingestion | Python 3.12, httpx, pydantic, uv for packaging | Typed, testable API pulls | dlt (data load tool) if raw loading gets complex |
 | Semantic layer | dbt Semantic Layer spec with MetricFlow CLI | Metrics live next to models, in git | Omni or Looker if you get access |
-| Dashboard | Evidence.dev (SQL + Markdown, deploys free) | BI as code, reviewable in PRs | Streamlit or Omni |
+| Dashboard | Streamlit ([ADR 0018](adr/0018-dashboard-tool.md)) | Pages as code, reviewable in PRs, free public hosting | Evidence or Omni |
 | CI and scheduling | GitHub Actions | PR checks plus a nightly cron in one place | dbt Cloud jobs |
 | SQL lint | SQLFluff with the dbt templater | Readable, consistent SQL | — |
 
@@ -91,7 +91,7 @@ rink-ledger/
     seeds/                  # teams, event type map, xG coefficients
     tests/                  # singular data tests
     analyses/               # xg_model.ipynb, which trains the xG model
-  dashboard/                # Evidence.dev project
+  dashboard/                # Streamlit app and the metric results it shows
   docs/
     adr/                    # 0001-shot-attempt-grain.md, ...
     metrics.md              # plain-language metric glossary
@@ -235,7 +235,7 @@ Done when a traded player's games attach to the right team on each date, and at 
 
 - [x] Semantic models and the metrics in the table above; `mf validate-configs` in CI
 - [x] `docs/metrics.md` glossary
-- [ ] Evidence dashboard: league shot map, team 5v5 trends, player cards, shot funnel by team
+- [ ] Streamlit dashboard (ADR 0018), built and then public: league shot map, team 5v5 trends, player cards, shot funnel by team
 - [ ] AI query demo through MetricFlow, with three worked examples in the README
 - [ ] README polish: architecture diagram, design decisions, what you would do next
 

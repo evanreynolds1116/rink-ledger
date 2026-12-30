@@ -1,0 +1,184 @@
+"""Save what the dashboard shows as small files, using only MetricFlow metrics.
+
+    uv run python dashboard/export.py
+
+Every number comes from `mf query`, so each one traces to a definition explained in
+docs/metrics.md. This script joins and renames the results. It never calculates a metric.
+"""
+
+from __future__ import annotations
+
+import csv
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import duckdb
+from dbt.cli.main import dbtRunner
+from dbt_metricflow.cli.main import cli as metricflow
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = Path(__file__).resolve().parent / "data"
+
+REGULAR_SEASON = "{{ Dimension('game__game_type') }} = 'regular_season'"
+SEASON = "game__season_id"
+SKATER = "player,player__player_name"
+NOT_GOALIES = "{{ Dimension('player__position_code') }} != 'G'"
+TEAM_5V5 = "{{ Dimension('team_game_strength__is_5v5') }}"
+TEAM_SHARES = "team_corsi_for_pct,team_expected_goals_for_pct,team_pdo"
+FUNNEL = (
+    "shot_attempts,unblocked_attempts,shots_on_goal,goals,unblocked_rate,on_goal_rate,shooting_pct"
+)
+SHOT_MAP = "unblocked_attempts,goals,goal_rate"
+RINK = "shot__rink_x,shot__rink_y"
+SHOT_5V5 = "{{ Dimension('shot__is_5v5') }}"
+
+# name: (metrics, group by, filters besides the regular season)
+QUERIES = {
+    "shot_map_by_season": (SHOT_MAP, f"{RINK},{SEASON}", [SHOT_5V5]),
+    "shot_map_all": (SHOT_MAP, RINK, [SHOT_5V5]),
+    "team_seasons": (TEAM_SHARES, f"team__team_name,{SEASON}", [TEAM_5V5]),
+    "team_months": (
+        f"team_games,{TEAM_SHARES}",
+        f"team__team_name,{SEASON},metric_time__month",
+        [TEAM_5V5],
+    ),
+    "funnel_teams": (FUNNEL, f"team__team_name,{SEASON}", []),
+    "funnel_league": (FUNNEL, SEASON, []),
+    "skater_scoring": (
+        "games_played,ice_time_minutes,points,points_per_60",
+        f"{SKATER},player__position_code,{SEASON}",
+        [NOT_GOALIES],
+    ),
+    "skater_shooting": (
+        "goals,goals_with_xg,expected_goals,goals_above_expected",
+        f"{SKATER},{SEASON}",
+        [NOT_GOALIES],
+    ),
+    "skater_on_ice": (
+        "corsi_for_pct,expected_goals_for_pct,pdo",
+        f"{SKATER},{SEASON}",
+        ["{{ Dimension('player_game_strength__is_5v5') }}"],
+    ),
+    "skater_teams": (
+        "games_played",
+        f"player,team__team_abbrev,{SEASON}",
+        [NOT_GOALIES],
+    ),
+    "days": ("team_shot_attempts", "metric_time__day", []),
+}
+
+# One file per page. Only joins, names and order.
+FILES = {
+    "shot_map": """
+        select game__season_id as season_id, shot__rink_x as x, shot__rink_y as y,
+            unblocked_attempts, goals, goal_rate
+        from shot_map_by_season
+        where unblocked_attempts > 0  -- some squares only have blocked shots
+        union all by name
+        select null as season_id, shot__rink_x as x, shot__rink_y as y,
+            unblocked_attempts, goals, goal_rate
+        from shot_map_all
+        where unblocked_attempts > 0
+        order by season_id, x, y
+    """,
+    "team_seasons": """
+        select game__season_id as season_id, team__team_name as team,
+            team_corsi_for_pct, team_expected_goals_for_pct, team_pdo
+        from team_seasons order by all
+    """,
+    "team_months": """
+        select game__season_id as season_id, team__team_name as team,
+            metric_time__month::date as month, team_games as games,
+            team_corsi_for_pct, team_expected_goals_for_pct, team_pdo
+        from team_months order by all
+    """,
+    "funnel": f"""
+        select game__season_id as season_id, team__team_name as team, {FUNNEL}
+        from funnel_teams
+        union all by name
+        select game__season_id as season_id, 'League' as team, {FUNNEL}
+        from funnel_league
+        order by season_id, team
+    """,
+    "skaters": """
+        select
+            scoring.player as player_id,
+            scoring.player__player_name as player,
+            scoring.player__position_code as position,
+            scoring.game__season_id as season_id,
+            teams.teams,
+            scoring.games_played, scoring.ice_time_minutes, scoring.points, scoring.points_per_60,
+            coalesce(shooting.goals, 0) as goals,  -- no row if the skater never shot
+            shooting.goals_with_xg, shooting.expected_goals, shooting.goals_above_expected,
+            on_ice.corsi_for_pct, on_ice.expected_goals_for_pct, on_ice.pdo
+        from skater_scoring as scoring
+        left join skater_shooting as shooting using (player, game__season_id)
+        left join skater_on_ice as on_ice using (player, game__season_id)
+        left join (
+            select player, game__season_id,
+                string_agg(
+                    team__team_abbrev, ', ' order by games_played desc, team__team_abbrev
+                ) as teams
+            from skater_teams where games_played > 0 group by all
+        ) as teams using (player, game__season_id)
+        where scoring.games_played > 0
+        order by player_id, season_id
+    """,
+    "about": "select max(metric_time__day)::date as games_through from days",
+}
+
+
+def run_query(name: str, folder: Path) -> None:
+    """Run one query with MetricFlow's own command line, kept in this process for speed."""
+    metrics, group_by, filters = QUERIES[name]
+    raw, clean = folder / f"{name}.raw.csv", folder / f"{name}.csv"
+    where = " and ".join([REGULAR_SEASON, *filters])
+    metricflow.main(
+        [
+            *("query", "--quiet", "--metrics", metrics, "--group-by", group_by),
+            *("--where", where, "--csv", str(raw)),
+        ],
+        standalone_mode=False,
+    )
+    # On Windows, mf puts a blank line after every row.
+    with raw.open(encoding="utf-8", newline="") as source:
+        rows = [row for row in csv.reader(source) if row]
+    with clean.open("w", encoding="utf-8", newline="") as target:
+        csv.writer(target).writerows(rows)
+    print(f"  {name}: {len(rows) - 1} rows", flush=True)
+
+
+def write_files(folder: Path) -> None:
+    with duckdb.connect() as con:
+        for name in QUERIES:
+            source = (folder / f"{name}.csv").as_posix()
+            con.execute(f"create table {name} as from read_csv('{source}', nullstr=['', 'None'])")
+        for name, sql in FILES.items():
+            target = (DATA / f"{name}.parquet").as_posix()
+            con.execute(f"copy ({sql}) to '{target}' (format parquet, compression zstd)")
+            rows = con.execute(f"select count(*) from '{target}'").fetchone()[0]
+            print(f"{name}.parquet: {rows} rows")
+
+
+def main() -> None:
+    DATA.mkdir(exist_ok=True)
+    os.chdir(ROOT)
+    os.environ.update(DBT_PROJECT_DIR="dbt", DBT_PROFILES_DIR="dbt")
+    # Points MetricFlow at the database in RINK_DUCKDB_PATH.
+    if not dbtRunner().invoke(["parse", "--quiet"]).success:
+        raise SystemExit("dbt parse failed")
+    with tempfile.TemporaryDirectory() as folder:
+        for name in QUERIES:
+            run_query(name, Path(folder))
+        write_files(Path(folder))
+
+
+if __name__ == "__main__":
+    # On Windows, MetricFlow writes accented names wrongly unless Python started in UTF-8 mode.
+    if sys.flags.utf8_mode:
+        main()
+    else:
+        raise SystemExit(subprocess.call([sys.executable, "-X", "utf8", __file__]))

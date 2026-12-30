@@ -51,6 +51,8 @@ How far attempts get, and the share that survives each step. All four seasons:
 | Shots on goal that scored | `shooting_pct` | 10.7% |
 
 The counts are `shot_attempts`, `unblocked_attempts`, `shots_on_goal` and `goals`.
+`goal_rate` skips a step: goals per unblocked attempt, misses included. The shot map uses
+it, because blocked shots are recorded where they were blocked, not where they were taken.
 
 - **Blocks and misses are recorded by each arena's scorers.** The share of attempts
   recorded as blocked runs from 26% to 30% by arena, so compare teams with care.

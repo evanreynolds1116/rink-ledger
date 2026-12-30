@@ -1,0 +1,3 @@
+# For Streamlit Community Cloud, which looks here first. Locally, use `uv sync`.
+duckdb>=2.0
+streamlit>=1.69
