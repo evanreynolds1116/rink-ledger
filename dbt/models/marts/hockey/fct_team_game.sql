@@ -10,6 +10,34 @@ attempts as (
 
 ),
 
+-- The schedule can call a game finished before its events are loaded. Until they are,
+-- it would count as a game with no shots (ADR 0011).
+loaded_games as (
+
+    select distinct game_id from attempts
+
+),
+
+finished_games as (
+
+    select
+        games.game_id,
+        games.game_date,
+        games.season_id,
+        games.game_type_id,
+        games.game_type,
+        games.home_team_id,
+        games.away_team_id,
+        games.home_score,
+        games.away_score,
+        games.went_to_overtime,
+        games.went_to_shootout
+    from games
+    inner join loaded_games on games.game_id = loaded_games.game_id
+    where games.is_finished
+
+),
+
 team_games as (
 
     select
@@ -25,8 +53,7 @@ team_games as (
         away_score as final_score_against,
         went_to_overtime,
         went_to_shootout
-    from games
-    where is_finished
+    from finished_games
     union all
     select
         game_id,
@@ -41,8 +68,7 @@ team_games as (
         home_score as final_score_against,
         went_to_overtime,
         went_to_shootout
-    from games
-    where is_finished
+    from finished_games
 
 ),
 
