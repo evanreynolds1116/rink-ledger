@@ -1,0 +1,164 @@
+version: 2
+
+# The metrics people ask for, built from the counts defined next to each table in
+# models/marts/. docs/metrics.md explains them in plain language, and ADR 0017 explains
+# the design. Filter on is_5v5 for 5v5; it is never a separate metric.
+metrics:
+  # A skater's on-ice results
+  - name: corsi_for_pct
+    label: CF%
+    type: ratio
+    numerator: on_ice_shot_attempts_for
+    denominator: on_ice_shot_attempts
+    description: >
+      Share of all shot attempts that the skater's team, while the skater was on the ice, took.
+  - name: fenwick_for_pct
+    label: FF%
+    type: ratio
+    numerator: on_ice_unblocked_attempts_for
+    denominator: on_ice_unblocked_attempts
+    description: >
+      Share of unblocked shot attempts that the skater's team, while the skater was on the ice, took.
+  - name: expected_goals_for_pct
+    label: xGF%
+    type: ratio
+    numerator: on_ice_expected_goals_for
+    denominator: on_ice_expected_goals
+    description: >
+      Share of expected goals that belonged to the skater's team, while the skater was on the ice,.
+  - name: on_ice_shooting_pct
+    label: On-ice shooting %
+    type: ratio
+    numerator: on_ice_goals_for
+    denominator: on_ice_shots_on_goal_for
+    description: >
+      Goals per shot on goal by the skater's team, while the skater was on the ice,.
+  - name: on_ice_save_pct
+    label: On-ice save %
+    type: derived
+    expr: 1 - on_ice_goals_against * 1.0 / nullif(on_ice_shots_on_goal_against, 0)
+    input_metrics: [on_ice_goals_against, on_ice_shots_on_goal_against]
+    description: >
+      Share of the opponent's shots on goal that were stopped.
+  - name: pdo
+    label: PDO
+    type: derived
+    expr: on_ice_shooting_pct + on_ice_save_pct
+    input_metrics: [on_ice_shooting_pct, on_ice_save_pct]
+    description: >
+      Shooting % plus save %. Tends to drift back to 1, so mostly luck.
+
+  # A team's results
+  - name: team_corsi_for_pct
+    label: Team CF%
+    type: ratio
+    numerator: team_shot_attempts_for
+    denominator: team_shot_attempts
+    description: >
+      Share of all shot attempts that the team took.
+  - name: team_fenwick_for_pct
+    label: Team FF%
+    type: ratio
+    numerator: team_unblocked_attempts_for
+    denominator: team_unblocked_attempts
+    description: >
+      Share of unblocked shot attempts that the team took.
+  - name: team_expected_goals_for_pct
+    label: Team xGF%
+    type: ratio
+    numerator: team_expected_goals_for
+    denominator: team_expected_goals
+    description: >
+      Share of expected goals that belonged to the team.
+  - name: team_shooting_pct
+    label: Team shooting %
+    type: ratio
+    numerator: team_goals_for
+    denominator: team_shots_on_goal_for
+    description: >
+      Goals per shot on goal by the team.
+  - name: team_save_pct
+    label: Team save %
+    type: derived
+    expr: 1 - team_goals_against * 1.0 / nullif(team_shots_on_goal_against, 0)
+    input_metrics: [team_goals_against, team_shots_on_goal_against]
+    description: >
+      Share of the opponent's shots on goal that were stopped.
+  - name: team_pdo
+    label: Team PDO
+    type: derived
+    expr: team_shooting_pct + team_save_pct
+    input_metrics: [team_shooting_pct, team_save_pct]
+    description: >
+      Shooting % plus save %. Tends to drift back to 1, so mostly luck.
+
+  # Scoring rate
+  - name: points_per_60
+    label: Points per 60
+    type: derived
+    expr: points * 60 / nullif(ice_time_minutes, 0)
+    input_metrics: [points, ice_time_minutes]
+    description: >
+      Points per 60 minutes of ice time, at all strengths. There is no 5v5 ice time yet.
+
+  # Shot funnel, from attempt to goal
+  - name: unblocked_rate
+    label: Unblocked rate
+    type: ratio
+    numerator: unblocked_attempts
+    denominator: shot_attempts
+    description: >
+      Share of shot attempts that were not blocked.
+  - name: on_goal_rate
+    label: On-goal rate
+    type: ratio
+    numerator: shots_on_goal
+    denominator: unblocked_attempts
+    description: >
+      Share of unblocked attempts that were shots on goal.
+  - name: shooting_pct
+    label: Shooting %
+    type: ratio
+    numerator: goals
+    denominator: shots_on_goal
+    description: >
+      Goals per shot on goal.
+  - name: goals_above_expected
+    label: Goals above expected
+    type: derived
+    expr: goals_with_xg - expected_goals
+    input_metrics: [goals_with_xg, expected_goals]
+    description: >
+      Goals minus expected goals, counting only shots that have an xG.
+
+saved_queries:
+  - name: skater_5v5_shares
+    description: Each skater's 5v5 on-ice shares by regular season.
+    query_params:
+      metrics: [corsi_for_pct, fenwick_for_pct, expected_goals_for_pct, pdo]
+      group_by:
+        - "Entity('player')"
+        - "Dimension('player__player_name')"
+        - "Dimension('game__season_id')"
+      where:
+        - "{{ Dimension('player_game_strength__is_5v5') }}"
+        - "{{ Dimension('game__game_type') }} = 'regular_season'"
+  - name: team_5v5_shares
+    description: Each team's 5v5 shares by regular season.
+    query_params:
+      metrics: [team_corsi_for_pct, team_fenwick_for_pct, team_expected_goals_for_pct, team_pdo]
+      group_by:
+        - "Dimension('team__team_name')"
+        - "Dimension('game__season_id')"
+      where:
+        - "{{ Dimension('team_game_strength__is_5v5') }}"
+        - "{{ Dimension('game__game_type') }} = 'regular_season'"
+  - name: team_shot_funnel
+    description: Each team's shot funnel by regular season, at all strengths.
+    query_params:
+      metrics: [shot_attempts, unblocked_attempts, shots_on_goal, goals, unblocked_rate, on_goal_rate, shooting_pct]
+      group_by:
+        - "Dimension('team__team_name')"
+        - "Dimension('game__season_id')"
+      where:
+        - "{{ Dimension('game__game_type') }} = 'regular_season'"

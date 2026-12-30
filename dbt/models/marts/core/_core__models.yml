@@ -5,13 +5,19 @@ models:
     description: >
       Regular season and playoff games, played or scheduled. Results are null until
       a game is finished. Grain: one row per game.
+    semantic_model:
+      name: games
     columns:
       - name: game_id
         description: NHL game id.
         data_tests: [unique, not_null]
+        entity:
+          type: primary
+          name: game
       - name: season_id
         description: Season as two years, for example 20262027.
         data_tests: [not_null]
+        dimension: categorical
       - name: game_type
         description: regular_season or playoffs.
         data_tests:
@@ -19,6 +25,7 @@ models:
           - accepted_values:
               arguments:
                 values: [regular_season, playoffs]
+        dimension: categorical
       - name: game_date
         description: The date the league lists the game under.
         data_tests:
@@ -69,25 +76,38 @@ models:
       NHL teams with their franchise and current conference and division. Group by
       `franchise_name` to follow a team across seasons (ADR 0005). Grain: one row per
       NHL team id.
+    semantic_model:
+      name: teams
     columns:
       - name: team_id
         description: NHL team id. A team gets a new one if it moves or is renamed.
         data_tests: [unique, not_null]
+        entity:
+          type: primary
+          name: team
+      - name: team_abbrev
+        description: Three-letter code, for example UTA.
+        data_tests: [not_null]
+        dimension: categorical
       - name: team_name
         description: Full name used under this team id.
         data_tests: [not_null]
+        dimension: categorical
       - name: franchise_id
         description: NHL franchise id, shared by Utah's two team ids.
         data_tests: [not_null]
       - name: franchise_name
         description: The franchise's current name.
         data_tests: [not_null]
+        dimension: categorical
       - name: conference
         description: Current conference.
         data_tests: [not_null]
+        dimension: categorical
       - name: division
         description: Current division.
         data_tests: [not_null]
+        dimension: categorical
       - name: first_season_id
         description: First season in our data. Null if no games are loaded.
       - name: last_season_id
@@ -96,10 +116,13 @@ models:
   - name: dim_date
     description: >
       Calendar dates with their place in the NHL season. Grain: one row per date.
+    time_spine:
+      standard_granularity_column: date_day
     columns:
       - name: date_day
         description: The date.
         data_tests: [unique, not_null]
+        granularity: day
       - name: day_of_week_number
         description: 1 for Monday to 7 for Sunday.
       - name: season_id
@@ -198,6 +221,9 @@ models:
       (ADR 0006). Includes shootout attempts, which metrics should leave out. Loaded
       incrementally by replacing changed games (ADR 0007). Grain: one row per shot
       attempt.
+    semantic_model:
+      name: shot_attempts
+    agg_time_dimension: game_date
     columns:
       - name: event_id
         description: Primary key; the same event in fct_events.
@@ -208,24 +234,39 @@ models:
               arguments:
                 to: ref('fct_events')
                 field: event_id
+        entity:
+          type: primary
+          name: shot
       - name: game_id
         description: Game.
         data_tests: *game_key
+        entity:
+          type: foreign
+          name: game
       - name: game_date
         description: The date the league lists the game under.
         data_tests: *date_key
+        granularity: day
+        dimension:
+          type: time
       - name: event_type_id
         description: Event type.
         data_tests: *event_type_key
       - name: team_id
         description: Shooting team.
         data_tests: *team_key
+        entity:
+          type: foreign
+          name: team
       - name: opponent_team_id
         description: Defending team.
         data_tests: *team_key
       - name: shooter_player_id
         description: Player who took the shot.
         data_tests: [not_null]
+        entity:
+          type: foreign
+          name: player
       - name: goalie_in_net_id
         description: Goalie faced. Null for an empty net and for blocked shots.
       - name: funnel_stage
@@ -254,9 +295,14 @@ models:
         data_tests: [not_null]
       - name: miss_reason
         description: Where a missed shot went, for example `wide-left`.
+      - name: strength_state
+        description: Skaters on the ice, the shooter's team first, for example 5v4 (ADR 0003).
+        data_tests: [not_null]
+        dimension: categorical
       - name: strength_category
         description: Strength in broad groups (ADR 0003). Filter out `shootout` for metrics.
         data_tests: [not_null]
+        dimension: categorical
       - name: x_coord_attacking
         description: >
           Feet from center ice toward the net at x = 89. For a blocked shot this is
@@ -266,6 +312,49 @@ models:
         description: >
           Expected goals, the chance of scoring from 0 to 1 (ADR 0015). Null for blocked
           shots, shootouts, penalty shots, empty nets and goals with no shot type.
+      - name: shot_type
+        description: For example wrist or slap. Null for blocked shots.
+        dimension: categorical
+      - name: score_state
+        description: Whether the shooter's team was leading, tied or trailing before the shot.
+        dimension: categorical
+    derived_semantics:
+      dimensions:
+        - name: is_5v5
+          type: categorical
+          expr: strength_state = '5v5'
+          description: 5v5 with both goalies in.
+    metrics:
+      - name: shot_attempts
+        agg: sum
+        expr: 1
+        filter: "{{ Dimension('shot__strength_category') }} not in ('shootout', 'penalty_shot')"
+        description: All shot attempts, including blocked and missed ones.
+      - name: unblocked_attempts
+        agg: sum
+        expr: case when is_unblocked_attempt then 1 else 0 end
+        filter: "{{ Dimension('shot__strength_category') }} not in ('shootout', 'penalty_shot')"
+        description: Attempts that were not blocked.
+      - name: shots_on_goal
+        agg: sum
+        expr: case when is_official_shot_on_goal then 1 else 0 end
+        filter: "{{ Dimension('shot__strength_category') }} != 'shootout'"
+        description: Shots on goal as the boxscore counts them.
+      - name: goals
+        agg: sum
+        expr: case when is_goal then 1 else 0 end
+        filter: "{{ Dimension('shot__strength_category') }} != 'shootout'"
+        description: Goals, without shootouts.
+      - name: expected_goals
+        agg: sum
+        expr: xg
+        filter: "{{ Dimension('shot__strength_category') }} != 'shootout'"
+        description: Expected goals (xG), the chance of scoring added up over unblocked shots.
+      - name: goals_with_xg
+        agg: sum
+        expr: case when is_goal and xg is not null then 1 else 0 end
+        filter: "{{ Dimension('shot__strength_category') }} != 'shootout'"
+        description: Goals from shots that have an xG. Only for comparing with expected goals.
 
   - name: dim_player
     description: >
@@ -273,6 +362,9 @@ models:
       match `player_id` and take the row where the game date is on or after `valid_from`
       and before `valid_to`. Names, position and size are the latest known on every row.
       Grain: one row per player per period with a team.
+    semantic_model:
+      name: players
+    primary_entity: player_version
     columns:
       - name: player_key
         description: Primary key, `<player_id>-<valid_from>`.
@@ -285,9 +377,13 @@ models:
               name: dim_player_has_one_current_row_per_player
               config:
                 where: is_current
+        entity:
+          type: natural
+          name: player
       - name: player_name
         description: First and last name.
         data_tests: [not_null]
+        dimension: categorical
       - name: position_code
         description: C, L, R, D or G.
         data_tests:
@@ -295,14 +391,25 @@ models:
           - accepted_values:
               arguments:
                 values: [C, L, R, D, G]
+        dimension: categorical
       - name: team_id
         description: Team during this period.
         data_tests: *team_key
       - name: valid_from
         description: First date seen with the team. For past trades, the first game with it.
         data_tests: [not_null]
+        granularity: day
+        dimension:
+          type: time
+          validity_params:
+            is_start: true
       - name: valid_to
         description: First date seen with the next team, not included. Null on the current row.
+        granularity: day
+        dimension:
+          type: time
+          validity_params:
+            is_end: true
       - name: is_current
         description: Whether this is the player's latest team.
         data_tests: [not_null]

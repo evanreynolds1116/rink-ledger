@@ -11,6 +11,7 @@ the reasons behind each design choice are on
 - **`fct_shot_attempts`**: every shot attempt, with strength, score state, location and
   how far it got (blocked, missed, saved, goal).
 - **`fct_events`**: every play-by-play event.
+- **Metrics**: CF%, xGF%, PDO and the rest, each defined once.
 - **`dim_game`, `dim_team`, `dim_date`, `dim_event_type`**: what to join them to.
 
 To see how a model is built, open it and click the blue graph button at the bottom right.
@@ -21,7 +22,7 @@ To see how a model is built, open it and click the blue graph button at the bott
 | --- | --- | --- |
 | Staging | `staging` | Renames, casts and keeps the latest version of each game |
 | Intermediate | `intermediate` | Works out strength, score, clock and rink direction |
-| Marts | `core` | Facts and dimensions |
+| Marts | `core`, `hockey` | Facts and dimensions, and player and team games |
 
 Every model's description gives its grain. This site is built from one sample game, so
 any table sizes shown are not the real ones.

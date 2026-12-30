@@ -6,10 +6,16 @@ models:
       Everyone who dressed for each game: ice time, scoring, shooting, and what happened
       while they were on the ice (ADR 0011). On-ice columns are null for goalies and in
       games without a shift chart. Grain: one row per player per game.
+    semantic_model:
+      name: player_games
+    agg_time_dimension: game_date
     columns:
       - name: player_game_id
         description: Primary key, `<game_id>-<player_id>`.
         data_tests: [unique, not_null]
+        entity:
+          type: primary
+          name: player_game
       - name: game_id
         description: Game.
         data_tests: &game_key
@@ -18,6 +24,9 @@ models:
               arguments:
                 to: ref('dim_game')
                 field: game_id
+        entity:
+          type: foreign
+          name: game
       - name: game_date
         description: The date the league lists the game under.
         data_tests: &date_key
@@ -26,9 +35,15 @@ models:
               arguments:
                 to: ref('dim_date')
                 field: date_day
+        granularity: day
+        dimension:
+          type: time
       - name: player_id
         description: NHL player id.
         data_tests: [not_null]
+        entity:
+          type: foreign
+          name: player
       - name: player_key
         description: The player's dim_player row on the game date.
         data_tests:
@@ -45,9 +60,16 @@ models:
               arguments:
                 to: ref('dim_team')
                 field: team_id
+        entity:
+          type: foreign
+          name: team
       - name: opponent_team_id
         description: The other team.
         data_tests: *team_key
+      - name: position_code
+        description: Position in this game, C, L, R, D or G.
+        data_tests: [not_null]
+        dimension: categorical
       - name: toi_seconds
         description: Time on ice, from the boxscore. 0 for a backup goalie who did not play.
         data_tests:
@@ -107,6 +129,26 @@ models:
       - name: on_ice_xg_against
         description: The opponent's expected goals while the skater was on the ice.
         data_tests: *known_for_skaters
+    derived_semantics:
+      entities:
+        - name: player_season
+          type: foreign
+          expr: player_id || '-' || season_id || '-' || game_type_id
+          description: >
+            One player's regular season or playoffs. Use it for a minimum, such as 500
+            minutes this season, because a metric filter ignores the query's other filters.
+    metrics:
+      - name: games_played
+        agg: sum
+        expr: case when toi_seconds > 0 then 1 else 0 end
+        description: Games the player took the ice in.
+      - name: ice_time_minutes
+        agg: sum
+        expr: toi_seconds / 60.0
+        description: Time on ice in minutes, at all strengths.
+      - name: points
+        agg: sum
+        description: Goals and assists, without shootouts.
 
   - name: fct_team_game
     description: >
@@ -162,7 +204,235 @@ models:
         description: Goals on the power play. Leaves out those into or with an empty net (ADR 0003).
         data_tests: [not_null]
 
+  - name: fct_player_game_strength
+    description: >
+      What happened while each skater was on the ice, split into 5v5 and everything else
+      (ADR 0017). Leaves out goalies and games without shift data. Grain: one row per
+      skater per game per strength split.
+    semantic_model:
+      name: player_games_by_strength
+    agg_time_dimension: game_date
+    columns:
+      - name: player_game_strength_id
+        description: Primary key, `<player_game_id>-5v5` or `<player_game_id>-other`.
+        data_tests: [unique, not_null]
+        entity:
+          type: primary
+          name: player_game_strength
+      - name: player_game_id
+        description: The row this one splits.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_player_game')
+                field: player_game_id
+        entity:
+          type: foreign
+          name: player_game
+      - name: game_id
+        description: Game.
+        data_tests: *game_key
+        entity:
+          type: foreign
+          name: game
+      - name: game_date
+        description: The date the league lists the game under.
+        data_tests: *date_key
+        granularity: day
+        dimension:
+          type: time
+      - name: player_id
+        description: NHL player id.
+        data_tests: [not_null]
+        entity:
+          type: foreign
+          name: player
+      - name: team_id
+        description: Team.
+        data_tests: *team_key
+        entity:
+          type: foreign
+          name: team
+      - name: is_5v5
+        description: True for 5v5 with both goalies in, false for every other strength.
+        data_tests: [not_null]
+        dimension: categorical
+      - name: shot_attempts_for
+        description: Corsi for.
+        data_tests: [not_null]
+      - name: shot_attempts_against
+        description: Corsi against.
+        data_tests: [not_null]
+      - name: xg_for
+        description: Expected goals for (ADR 0015).
+        data_tests: [not_null]
+      - name: xg_against
+        description: Expected goals against.
+        data_tests: [not_null]
+    derived_semantics:
+      entities:
+        - name: player_season
+          type: foreign
+          expr: player_id || '-' || season_id || '-' || game_type_id
+          description: >
+            One player's regular season or playoffs. Use it for a minimum, such as 500
+            minutes this season, because a metric filter ignores the query's other filters.
+    metrics:
+      - name: on_ice_shot_attempts_for
+        agg: sum
+        expr: shot_attempts_for
+        description: Shot attempts by the player's team while on the ice.
+      - name: on_ice_shot_attempts
+        agg: sum
+        expr: shot_attempts_for + shot_attempts_against
+        description: Shot attempts by both teams while on the ice.
+      - name: on_ice_unblocked_attempts_for
+        agg: sum
+        expr: unblocked_attempts_for
+        description: Unblocked attempts by the player's team while on the ice.
+      - name: on_ice_unblocked_attempts
+        agg: sum
+        expr: unblocked_attempts_for + unblocked_attempts_against
+        description: Unblocked attempts by both teams while on the ice.
+      - name: on_ice_expected_goals_for
+        agg: sum
+        expr: xg_for
+        description: Expected goals by the player's team while on the ice.
+      - name: on_ice_expected_goals
+        agg: sum
+        expr: xg_for + xg_against
+        description: Expected goals by both teams while on the ice.
+      - name: on_ice_shots_on_goal_for
+        agg: sum
+        expr: shots_on_goal_for
+        description: Official shots on goal by the player's team while on the ice.
+      - name: on_ice_shots_on_goal_against
+        agg: sum
+        expr: shots_on_goal_against
+        description: Official shots on goal by the opponent while on the ice.
+      - name: on_ice_goals_for
+        agg: sum
+        expr: goals_for
+        description: Goals by the player's team while on the ice.
+      - name: on_ice_goals_against
+        agg: sum
+        expr: goals_against
+        description: Goals by the opponent while on the ice.
+
+  - name: fct_team_game_strength
+    description: >
+      Each team's shots and goals, split into 5v5 and everything else (ADR 0017). Grain:
+      one row per team per game per strength split.
+    semantic_model:
+      name: team_games_by_strength
+    agg_time_dimension: game_date
+    columns:
+      - name: team_game_strength_id
+        description: Primary key, `<team_game_id>-5v5` or `<team_game_id>-other`.
+        data_tests: [unique, not_null]
+        entity:
+          type: primary
+          name: team_game_strength
+      - name: team_game_id
+        description: The row this one splits.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_team_game')
+                field: team_game_id
+        entity:
+          type: foreign
+          name: team_game
+      - name: game_id
+        description: Game.
+        data_tests: *game_key
+        entity:
+          type: foreign
+          name: game
+      - name: game_date
+        description: The date the league lists the game under.
+        data_tests: *date_key
+        granularity: day
+        dimension:
+          type: time
+      - name: team_id
+        description: Team.
+        data_tests: *team_key
+        entity:
+          type: foreign
+          name: team
+      - name: is_5v5
+        description: True for 5v5 with both goalies in, false for every other strength.
+        data_tests: [not_null]
+        dimension: categorical
+      - name: shot_attempts_for
+        description: Corsi for.
+        data_tests: [not_null]
+      - name: shot_attempts_against
+        description: Corsi against.
+        data_tests: [not_null]
+      - name: xg_for
+        description: Expected goals for (ADR 0015).
+        data_tests: [not_null]
+      - name: xg_against
+        description: Expected goals against.
+        data_tests: [not_null]
+    metrics:
+      - name: team_shot_attempts_for
+        agg: sum
+        expr: shot_attempts_for
+        description: Shot attempts by the team.
+      - name: team_shot_attempts
+        agg: sum
+        expr: shot_attempts_for + shot_attempts_against
+        description: Shot attempts by both teams.
+      - name: team_unblocked_attempts_for
+        agg: sum
+        expr: unblocked_attempts_for
+        description: Unblocked attempts by the team.
+      - name: team_unblocked_attempts
+        agg: sum
+        expr: unblocked_attempts_for + unblocked_attempts_against
+        description: Unblocked attempts by both teams.
+      - name: team_expected_goals_for
+        agg: sum
+        expr: xg_for
+        description: Expected goals by the team.
+      - name: team_expected_goals
+        agg: sum
+        expr: xg_for + xg_against
+        description: Expected goals by both teams.
+      - name: team_shots_on_goal_for
+        agg: sum
+        expr: shots_on_goal_for
+        description: Official shots on goal by the team.
+      - name: team_shots_on_goal_against
+        agg: sum
+        expr: shots_on_goal_against
+        description: Official shots on goal by the opponent.
+      - name: team_goals_for
+        agg: sum
+        expr: goals_for
+        description: Goals by the team.
+      - name: team_goals_against
+        agg: sum
+        expr: goals_against
+        description: Goals by the opponent.
+
 unit_tests:
+  - name: other_strengths_are_what_5v5_leaves
+    model: fct_team_game_strength
+    given:
+      - input: ref('fct_team_game')
+        rows:
+          - {team_game_id: 1-10, shot_attempts_for: 50, shot_attempts_for_5v5: 40, goals_against: 3, goals_against_5v5: 3}
+    expect:
+      rows:
+        - {team_game_strength_id: 1-10-5v5, is_5v5: true, shot_attempts_for: 40, goals_against: 3}
+        - {team_game_strength_id: 1-10-other, is_5v5: false, shot_attempts_for: 10, goals_against: 0}
+
   - name: on_ice_counts_are_null_when_unknown_and_goalies_get_assists
     model: fct_player_game
     given:
