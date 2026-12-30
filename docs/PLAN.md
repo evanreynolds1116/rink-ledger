@@ -228,7 +228,7 @@ Done when a fresh clone can run `rink load --season ...` then `dbt build` with n
 - [x] Snapshots `snap_player_team` and `snap_goal_credits`
 - [x] `dim_player` (SCD2), `fct_shifts`, `fct_player_game`, `fct_team_game`, `fct_scoring_changes`
 - [x] Simple xG model in `int_shots__xg`, with the training notebook in `analyses/`
-- [ ] Nightly workflow live against MotherDuck
+- [x] Nightly workflow live against MotherDuck
 
 Done when a traded player's games attach to the right team on each date, and at least one real scoring change shows up in `fct_scoring_changes`.
 

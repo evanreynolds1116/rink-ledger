@@ -58,7 +58,16 @@ A full night was rehearsed on a laptop, with a second DuckDB file in place of Mo
 | Build | 51 s | 428 of 428 checks pass |
 | Push | 7 s | no raw or snapshot row lost |
 
-The connection to MotherDuck itself is not covered by this, or by CI.
+The connection to MotherDuck itself is not covered by this, or by CI. The first real run,
+started by hand on 2026-12-30, covered it:
+
+| Step | Time | Result |
+| --- | --- | --- |
+| Pull | 1 min 5 s | all raw data and snapshots |
+| Load 2026-12-29 and the 7 days before | 3 min 7 s | 11 new games, 1 older game changed |
+| Push raw data | 10 s | 46 new rows, and the load log |
+| Build | 1 min 2 s | 465 of 465 checks pass |
+| Push snapshots and finished tables | 23 s | 1,542,977 events, 3,644,959 shifts |
 
 ## Consequences
 
