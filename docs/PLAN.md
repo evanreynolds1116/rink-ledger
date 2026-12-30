@@ -92,6 +92,7 @@ rink-ledger/
     tests/                  # singular data tests
     analyses/               # xg_model.ipynb, which trains the xG model
   dashboard/                # Streamlit app and the metric results it shows
+  ai_demo/                  # MCP server that answers questions from the metrics
   docs/
     adr/                    # 0001-shot-attempt-grain.md, ...
     metrics.md              # plain-language metric glossary
@@ -168,7 +169,7 @@ Each metric is defined once, in `models/semantic/` or next to the table it count
 
 Semantic models: `shot_attempts` (on `fct_shot_attempts`), `player_games` (on `fct_player_game`), and `player_games_by_strength` and `team_games_by_strength`, which split those games into 5v5 and the rest (ADR 0017). Dimensions include strength state, season, game type, team and player. Default filters exclude shootouts; 5v5 is a saved filter, not a separate metric.
 
-AI demo (phase 3): a small MCP server or CLI that sends natural-language questions to an LLM, which answers only by calling MetricFlow queries. Examples to show in the README: "best 5v5 xGF% among defensemen with 500+ minutes this season" and "which team's shot funnel drops most between unblocked and on goal".
+AI demo (phase 3, ADR 0019): a small MCP server through which an LLM answers natural-language questions only by calling MetricFlow queries. Examples to show in the README: "best 5v5 xGF% among defensemen with 500+ minutes this season" and "which team's shot funnel drops most between unblocked and on goal".
 
 ## Testing, CI and scheduling
 

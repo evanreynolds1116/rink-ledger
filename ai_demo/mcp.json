@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "rink-metrics": {
+      "command": "uv",
+      "args": ["run", "python", "ai_demo/server.py"],
+      "env": { "PYTHONUTF8": "1" }
+    }
+  }
+}

@@ -11,28 +11,28 @@ metrics:
     numerator: on_ice_shot_attempts_for
     denominator: on_ice_shot_attempts
     description: >
-      Share of all shot attempts that the skater's team, while the skater was on the ice, took.
+      Share of all shot attempts taken by the skater's team while the skater was on the ice.
   - name: fenwick_for_pct
     label: FF%
     type: ratio
     numerator: on_ice_unblocked_attempts_for
     denominator: on_ice_unblocked_attempts
     description: >
-      Share of unblocked shot attempts that the skater's team, while the skater was on the ice, took.
+      Share of unblocked shot attempts taken by the skater's team while the skater was on the ice.
   - name: expected_goals_for_pct
     label: xGF%
     type: ratio
     numerator: on_ice_expected_goals_for
     denominator: on_ice_expected_goals
     description: >
-      Share of expected goals that belonged to the skater's team, while the skater was on the ice,.
+      Share of expected goals that belonged to the skater's team while the skater was on the ice.
   - name: on_ice_shooting_pct
     label: On-ice shooting %
     type: ratio
     numerator: on_ice_goals_for
     denominator: on_ice_shots_on_goal_for
     description: >
-      Goals per shot on goal by the skater's team, while the skater was on the ice,.
+      Goals per shot on goal by the skater's team while the skater was on the ice.
   - name: on_ice_save_pct
     label: On-ice save %
     type: derived
