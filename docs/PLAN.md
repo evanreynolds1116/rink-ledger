@@ -85,7 +85,7 @@ rink-ledger/
       intermediate/         # int_*.sql
       marts/core/           # dims and facts
       marts/hockey/         # player_game, team_game summaries
-      semantic/             # semantic_models + metrics YAML
+      semantic/             # headline metrics YAML
     snapshots/
     macros/
     seeds/                  # teams, event type map, xG coefficients
@@ -150,12 +150,11 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 
 - `strength_state(home_skaters, away_skaters, ...)` returns `5v5`, `5v4` and similar labels.
 - `normalize_coords(x, y, period, home_side)` flips coordinates so every team attacks the same way.
-- `per_60(stat, toi_seconds)` gives rate stats.
 - `generate_dim_date(start, end)` builds the date dimension.
 
 ## Metrics and semantic layer
 
-Each metric is defined once in `models/semantic/` and explained in plain language in `docs/metrics.md`, with its caveats. The dashboard and the AI demo query only these definitions.
+Each metric is defined once, in `models/semantic/` or next to the table it counts (ADR 0017), and explained in plain language in `docs/metrics.md`, with its caveats. The dashboard and the AI demo query only these definitions.
 
 | Metric | Definition | Caveat to document |
 | --- | --- | --- |
@@ -167,7 +166,7 @@ Each metric is defined once in `models/semantic/` and explained in plain languag
 | Shot funnel conversion | Attempts → unblocked → on goal → goals, rate at each step | Blocks and misses are scorer-recorded, varies by arena |
 | Goals above expected | Goals − xG | Small samples swing widely |
 
-Semantic models: `shot_attempts` (on `fct_shot_attempts`), `player_games` (on `fct_player_game`) and `team_games` (on `fct_team_game`). Dimensions include strength state, season, game type, team and player. Default filters exclude shootouts; 5v5 is a saved filter, not a separate metric.
+Semantic models: `shot_attempts` (on `fct_shot_attempts`), `player_games` (on `fct_player_game`), and `player_games_by_strength` and `team_games_by_strength`, which split those games into 5v5 and the rest (ADR 0017). Dimensions include strength state, season, game type, team and player. Default filters exclude shootouts; 5v5 is a saved filter, not a separate metric.
 
 AI demo (phase 3): a small MCP server or CLI that sends natural-language questions to an LLM, which answers only by calling MetricFlow queries. Examples to show in the README: "best 5v5 xGF% among defensemen with 500+ minutes this season" and "which team's shot funnel drops most between unblocked and on goal".
 
@@ -234,8 +233,8 @@ Done when a traded player's games attach to the right team on each date, and at 
 
 ### Phase 3: Semantic layer, dashboard and AI demo
 
-- [ ] Semantic models and the metrics in the table above; `mf validate-configs` in CI
-- [ ] `docs/metrics.md` glossary
+- [x] Semantic models and the metrics in the table above; `mf validate-configs` in CI
+- [x] `docs/metrics.md` glossary
 - [ ] Evidence dashboard: league shot map, team 5v5 trends, player cards, shot funnel by team
 - [ ] AI query demo through MetricFlow, with three worked examples in the README
 - [ ] README polish: architecture diagram, design decisions, what you would do next

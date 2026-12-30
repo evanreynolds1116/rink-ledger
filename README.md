@@ -67,3 +67,16 @@ The NHL's public, undocumented web API (`api-web.nhle.com`, `api.nhle.com/stats`
 It has no official support. What each endpoint actually returns is recorded in
 [docs/adr/0001-source-endpoints.md](docs/adr/0001-source-endpoints.md), with saved
 sample responses in [ingest/tests/fixtures/](ingest/tests/fixtures/).
+
+## Metrics
+
+Hockey metrics such as CF%, xGF% and PDO are defined once with MetricFlow, so every
+number means the same thing everywhere. [docs/metrics.md](docs/metrics.md) explains each
+one and its caveats. After a build, from the repo root:
+
+```sh
+export DBT_PROJECT_DIR=dbt DBT_PROFILES_DIR=dbt
+uv run mf query --saved-query team_5v5_shares --limit 10
+```
+
+On Windows, also set `PYTHONUTF8=1`, or `mf` stops when it prints an emoji.

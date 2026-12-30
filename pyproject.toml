@@ -22,6 +22,7 @@ dev = [
 dbt = [
     "dbt-core>=1.9,<2",
     "dbt-duckdb>=1.9,<2",
+    "dbt-metricflow[dbt-duckdb]>=0.16",
     "sqlfluff>=3.2",
     "sqlfluff-templater-dbt>=3.2",
 ]
