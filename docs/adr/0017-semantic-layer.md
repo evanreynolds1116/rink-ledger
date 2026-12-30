@@ -1,7 +1,8 @@
 # ADR 0017: The semantic layer
 
 - **Date:** 2026-12-30
-- **Status:** Proposed. Adds two tables that are not in the plan.
+- **Status:** Accepted by the project owner on 2026-12-30. Adds two tables that were not in
+  the plan.
 
 ## Context
 
