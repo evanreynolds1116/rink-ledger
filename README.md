@@ -44,6 +44,13 @@ rosters and players are in
 [docs/adr/0008-shifts-rosters-and-players.md](docs/adr/0008-shifts-rosters-and-players.md).
 The first load also pulls a bio for every player it meets, one request each.
 
+## Data source
+
+The NHL's public, undocumented web API (`api-web.nhle.com`, `api.nhle.com/stats`).
+It has no official support. What each endpoint actually returns is recorded in
+[docs/adr/0001-source-endpoints.md](docs/adr/0001-source-endpoints.md), with saved
+sample responses in [ingest/tests/fixtures/](ingest/tests/fixtures/).
+
 ## Metrics
 
 Hockey metrics such as CF%, xGF% and PDO are defined once with MetricFlow, so every
@@ -56,10 +63,3 @@ uv run mf query --saved-query team_5v5_shares --limit 10
 ```
 
 On Windows, also set `PYTHONUTF8=1`, or `mf` stops when it prints an emoji.
-
-## Data source
-
-The NHL's public, undocumented web API (`api-web.nhle.com`, `api.nhle.com/stats`).
-It has no official support. What each endpoint actually returns is recorded in
-[docs/adr/0001-source-endpoints.md](docs/adr/0001-source-endpoints.md), with saved
-sample responses in [ingest/tests/fixtures/](ingest/tests/fixtures/).
