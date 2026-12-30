@@ -1,0 +1,11 @@
+# Both modes are named so that the page follows the reader's system setting.
+[theme.light]
+primaryColor = "#257de0"
+
+[theme.dark]
+primaryColor = "#338ced"
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#262626"
+
+[browser]
+gatherUsageStats = false

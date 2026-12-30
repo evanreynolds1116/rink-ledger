@@ -324,6 +324,14 @@ models:
           type: categorical
           expr: strength_state = '5v5'
           description: 5v5 with both goalies in.
+        - name: rink_x
+          type: categorical
+          expr: floor(x_coord_attacking / 3.0) * 3
+          description: Where the shot was, in 3-foot squares. Feet from center ice, the square's near side.
+        - name: rink_y
+          type: categorical
+          expr: floor(y_coord_attacking / 3.0) * 3
+          description: Feet from the middle of the rink, the square's lower side.
     metrics:
       - name: shot_attempts
         agg: sum

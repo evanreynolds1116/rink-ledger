@@ -123,6 +123,13 @@ metrics:
     denominator: shots_on_goal
     description: >
       Goals per shot on goal.
+  - name: goal_rate
+    label: Goal rate
+    type: ratio
+    numerator: goals
+    denominator: unblocked_attempts
+    description: >
+      Share of unblocked attempts that scored. Counts misses, unlike shooting %.
   - name: goals_above_expected
     label: Goals above expected
     type: derived

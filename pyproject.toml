@@ -33,9 +33,12 @@ analysis = [
     "pandas>=3.1.2",
     "scikit-learn>=1.10.0",
 ]
+dashboard = [
+    "streamlit>=1.69",
+]
 
 [tool.uv]
-default-groups = ["dev", "dbt"]
+default-groups = ["dev", "dbt", "dashboard"]
 
 [build-system]
 requires = ["hatchling"]
@@ -45,7 +48,7 @@ build-backend = "hatchling.build"
 packages = ["ingest/rink"]
 
 [tool.pytest.ini_options]
-testpaths = ["ingest/tests", ".github/scripts"]
+testpaths = ["ingest/tests", ".github/scripts", "dashboard"]
 pythonpath = ["ingest/scripts"]
 
 [tool.ruff]

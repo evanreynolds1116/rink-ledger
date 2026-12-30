@@ -380,6 +380,10 @@ models:
         description: Expected goals against.
         data_tests: [not_null]
     metrics:
+      - name: team_games
+        agg: count_distinct
+        expr: team_game_id
+        description: Games the team played.
       - name: team_shot_attempts_for
         agg: sum
         expr: shot_attempts_for

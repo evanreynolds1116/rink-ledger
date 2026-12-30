@@ -63,3 +63,16 @@ uv run mf query --saved-query team_5v5_shares --limit 10
 ```
 
 On Windows, also set `PYTHONUTF8=1`, or `mf` stops when it prints an emoji.
+
+## Dashboard
+
+Four pages in Streamlit: a shot map, 5v5 team trends, player cards and the shot funnel.
+Every number comes from the metrics above ([ADR 0018](docs/adr/0018-dashboard-tool.md)).
+
+```sh
+uv run streamlit run dashboard/app.py
+```
+
+It reads small files saved in `dashboard/data`, so it runs without the warehouse. To
+refresh them after a build, set `RINK_DUCKDB_PATH` to your database and run
+`uv run python dashboard/export.py`.
