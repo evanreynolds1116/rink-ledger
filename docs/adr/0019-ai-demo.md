@@ -35,7 +35,9 @@ add up percentages, and the answer still looks right.
 ## Consequences
 
 - Every number the server returns traces to a defined metric. The model still words the
-  answer, so it can misread a result.
+  answer, so it can misread a result. In trial runs on 2026-12-30 every number in its tables
+  was right, but one answer added a wrong claim about what is normal for defensemen. The
+  server's instructions now tell it to report the result without explaining it.
 - A question with no matching metric gets an error that says so. Adding a metric in dbt
   makes it available here with no change to the server.
 - CI compares the README's three questions with plain SQL. It does not call a model.

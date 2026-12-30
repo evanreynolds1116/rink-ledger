@@ -42,6 +42,10 @@ Answers questions about NHL games since 2023-24 from metrics defined in a dbt pr
 - Metrics ending in _pct or _rate, and PDO, are fractions: 0.619 is 61.9%.
 - "Best" needs a minimum, or a player with one shift can lead. If the question gives none,
   choose one and say which.
+- Group players without a team field unless the question is about teams. A team field splits
+  a traded player into rows that must each reach a minimum alone.
+- Keep the answer short: the result and what it covers. Do not explain why a player or team
+  ranks there, or say what is normal or likely, unless a query shows it.
 """
 READ_ONLY = ToolAnnotations(
     read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
