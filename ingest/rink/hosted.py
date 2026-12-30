@@ -8,7 +8,7 @@ DuckDB file, which is how the tests and rehearsals work.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -34,10 +34,20 @@ def _identities() -> dict[str, tuple[str, ...]]:
     return raw | {"_load_log": LOAD_LOG_IDENTITY}
 
 
+def _say_nothing(_: str) -> None:
+    pass
+
+
 class Copier:
-    def __init__(self, con: duckdb.DuckDBPyConnection, hosted: str):
+    def __init__(
+        self,
+        con: duckdb.DuckDBPyConnection,
+        hosted: str,
+        report: Callable[[str], None] = _say_nothing,
+    ):
         self._con = con
         self._hosted = hosted
+        self._report = report  # told what is about to happen, as a copy can take minutes
         for database in (LOCAL, hosted):
             con.execute(f"use {database}")
             RawStore(con, run_id="")  # creates any missing raw tables
@@ -59,6 +69,7 @@ class Copier:
         return self._replace_tables((SNAPSHOTS, *MODEL_SCHEMAS), source=LOCAL, target=self._hosted)
 
     def _refuse_if_target_has_more(self, source: str, target: str, snapshots: bool = True) -> None:
+        self._report("checking that no history would be lost")
         checks = {f"raw.{table}": columns for table, columns in _identities().items()}
         if snapshots:
             shared = self._tables(target, SNAPSHOTS)
@@ -82,6 +93,7 @@ class Copier:
         copied = {}
         with self._transaction():
             for table, columns in _identities().items():
+                self._report(f"copying raw.{table}")
                 copied[f"raw.{table}"] = self._con.execute(
                     f"insert into {target}.raw.{table} by name "
                     f"select s.* from {source}.raw.{table} as s "
@@ -99,6 +111,7 @@ class Copier:
                     self._con.execute(f"drop table {target}.{schema}.{table}")
                 for table in sorted(wanted):
                     name = f"{schema}.{table}"
+                    self._report(f"copying {name}")
                     self._con.execute(
                         f"create or replace table {target}.{name} as from {source}.{name}"
                     )
@@ -129,8 +142,11 @@ class Copier:
 
 
 @contextmanager
-def open_copier(local: str | Path, hosted: str) -> Iterator[Copier]:
+def open_copier(
+    local: str | Path, hosted: str, report: Callable[[str], None] = _say_nothing
+) -> Iterator[Copier]:
     """Open both sides. `hosted` is `md:<database>` or the path of a DuckDB file."""
+    report(f"connecting to {hosted}")
     with duckdb.connect() as con:
         con.execute(f"attach '{_quoted(local)}' as {LOCAL}")
         if hosted.startswith(MOTHERDUCK_PREFIX):
@@ -142,7 +158,7 @@ def open_copier(local: str | Path, hosted: str) -> Iterator[Copier]:
         else:
             database = HOSTED_FILE
             con.execute(f"attach '{_quoted(hosted)}' as {database}")
-        yield Copier(con, database)
+        yield Copier(con, database, report)
 
 
 def _quoted(path: str | Path) -> str:

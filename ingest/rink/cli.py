@@ -94,13 +94,18 @@ def load(args: argparse.Namespace) -> int:
     return 1 if loader.outcomes["failed"] else 0
 
 
+def say_now(message: str) -> None:
+    """Print without waiting for the output buffer, so a slow copy never looks stuck."""
+    print(message, flush=True)
+
+
 def copy(args: argparse.Namespace) -> int:
     local = os.environ.get("RINK_DUCKDB_PATH", DEFAULT_DATABASE)
     if args.command == "push" and not os.path.exists(local):
         print(f"There is no warehouse at {local}.", file=sys.stderr)
         return 1
     try:
-        with open_copier(local, args.hosted) as copier:
+        with open_copier(local, args.hosted, report=say_now) as copier:
             if args.command == "pull":
                 steps = [copier.pull]
             else:
@@ -109,7 +114,7 @@ def copy(args: argparse.Namespace) -> int:
                 )
             for step in steps:
                 for table, rows in step().items():
-                    print(f"  {table}: {rows}")
+                    say_now(f"  {table}: {rows} rows copied")
     except HistoryAtRisk as exc:
         print(f"Nothing copied: {exc}.", file=sys.stderr)
         return 1

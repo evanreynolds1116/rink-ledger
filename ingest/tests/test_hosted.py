@@ -128,6 +128,19 @@ def test_the_command_line_reports_a_refusal(paths, monkeypatch, capsys):
     assert "Nothing copied" in capsys.readouterr().err
 
 
+def test_each_table_is_announced_before_it_is_copied(paths):
+    local, hosted = paths
+    add_game(local, 1)
+    build(local, "dim_game")
+    said = []
+    with open_copier(local, hosted, report=said.append) as copier:
+        assert said == [f"connecting to {hosted}"]
+        copier.push_raw()
+        copier.push_models()
+    assert "copying raw.boxscore" in said
+    assert said[-2:] == ["copying snapshots.snap", "copying core.dim_game"]
+
+
 def test_an_odd_database_name_is_refused(paths):
     with pytest.raises(ValueError, match="usable"), open_copier(paths[0], "md:a; drop"):
         pass
