@@ -93,3 +93,31 @@ uv run streamlit run dashboard/app.py
 It reads small files saved in `dashboard/data`, so it runs without the warehouse. To
 refresh them after a build, set `RINK_DUCKDB_PATH` to your database and run
 `uv run python dashboard/export.py`.
+
+## Ask in plain English
+
+An MCP server lets an AI assistant answer hockey questions from the same metrics. The
+assistant picks metrics and filters; it never writes SQL, and it cannot change the data
+([ADR 0019](docs/adr/0019-ai-demo.md)). With [Claude Code](https://code.claude.com/docs)
+installed and signed in, after a build, from the repo root:
+
+```sh
+claude -p "Best 5v5 xGF% among defensemen with 500+ minutes this season?" \
+  --mcp-config ai_demo/mcp.json --strict-mcp-config \
+  --tools "" --allowedTools mcp__rink-metrics
+```
+
+`--tools ""` turns off everything except the metrics. Any other assistant that supports
+MCP can use the server too, with the settings in `ai_demo/mcp.json`.
+
+Three questions, and what Claude answered on 2026-12-30, for the 2026-27 regular season
+through December 28:
+
+| Question | Metric request it made | Answer |
+| --- | --- | --- |
+| Best 5v5 xGF% among defensemen with 500+ minutes this season? | `expected_goals_for_pct` by player, 5v5, position D, `ice_time_minutes` at least 500 | K'Andre Miller 61.9%, Shayne Gostisbehere 61.7%, Sean Walker 60.7%, of 152 who qualify |
+| Which team's shot funnel drops most between unblocked and on goal? | `on_goal_rate` by team, lowest first | Chicago Blackhawks: 61.7% of unblocked attempts were on goal. Then Utah 62.9%, Edmonton 63.8% |
+| Which skaters have beaten their expected goals by the most this season? | `goals_above_expected` by player | Cutter Gauthier +14.8 (31 goals from 16.2 xG), Connor McDavid +9.5, Leon Draisaitl +9.3 |
+
+`uv run pytest ai_demo` checks these requests against plain SQL on whatever data is loaded.
+It does not call a model, so read the wording of an answer with the usual care.

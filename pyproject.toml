@@ -36,9 +36,12 @@ analysis = [
 dashboard = [
     "streamlit>=1.69",
 ]
+demo = [
+    "mcp>=2.4",
+]
 
 [tool.uv]
-default-groups = ["dev", "dbt", "dashboard"]
+default-groups = ["dev", "dbt", "dashboard", "demo"]
 
 [build-system]
 requires = ["hatchling"]
@@ -48,8 +51,8 @@ build-backend = "hatchling.build"
 packages = ["ingest/rink"]
 
 [tool.pytest.ini_options]
-testpaths = ["ingest/tests", ".github/scripts", "dashboard"]
-pythonpath = ["ingest/scripts"]
+testpaths = ["ingest/tests", ".github/scripts", "dashboard", "ai_demo"]
+pythonpath = ["ingest/scripts", "ai_demo"]
 
 [tool.ruff]
 line-length = 100

@@ -79,9 +79,10 @@ jobs:
             grep -qE '^(ingest/|\.github/|pyproject\.toml$|uv\.lock$|dbt/[^/]+$)'; then
             build_everything "more than models changed"
           fi
-          # Checking metrics needs every table they read.
-          if git diff --name-only HEAD^1 HEAD | grep -qE '^dbt/models/(marts|semantic)/'; then
-            build_everything "marts or metrics changed"
+          # Checking metrics, and the AI demo's answers, needs every table they read.
+          if git diff --name-only HEAD^1 HEAD |
+            grep -qE '^(dbt/models/(marts|semantic)|ai_demo)/'; then
+            build_everything "marts, metrics or the AI demo changed"
           fi
           mkdir -p "$STATE_DIR"
           curl -fsSL --retry 2 -o "$STATE_DIR/manifest.json" "$MANIFEST_URL" ||
@@ -96,6 +97,12 @@ jobs:
 
       - name: Validate the metrics
         run: uv run mf validate-configs ${{ steps.scope.outputs.args && '--skip-dw' }}
+
+      - name: Check the AI demo's answers against SQL
+        if: ${{ !steps.scope.outputs.args }}
+        env:
+          RINK_NEEDS_WAREHOUSE: "1"
+        run: uv run pytest ai_demo
 
       # Pull requests from forks get a read-only token, so they cannot comment.
       - name: Summarize on the pull request
