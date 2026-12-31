@@ -44,6 +44,7 @@ team they played most for that season.
 
 - The dashboard is as fresh as the last export. The nightly run makes one each morning
   (ADR 0020).
-- A new number on a page needs a metric first.
+- A new number on a page needs a metric first. Rosters are player details, not numbers
+  (ADR 0023).
 - The shot map needed rink squares, `shot__rink_x` and `shot__rink_y`, and the metric
   `goal_rate`. The team page needed `team_games`, to leave out months of under 4 games.

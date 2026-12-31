@@ -38,7 +38,8 @@ players who dressed and are also on a roster had the same team in both.
   the trade. No game can attach to the wrong team, but days between games may.
 - `valid_from_source` says whether a game or a roster started the row.
 - A player who leaves every roster, for example when sent to the minors, keeps their
-  last team here. The snapshot records when they left, in `dbt_valid_to`.
+  last team here. The snapshot records when they left, in `dbt_valid_to`, and
+  `roster_team_abbrev` is empty for them (ADR 0023).
 - Name, position and size are the latest known on every row, not history.
 - **A snapshot cannot be rebuilt.** If the warehouse is deleted, roster dates are lost
   and those moves fall back to the first game with the new team. The nightly run

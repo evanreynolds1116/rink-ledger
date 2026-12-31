@@ -51,6 +51,14 @@ def season_name(season_id: int) -> str:
     return f"{text[:4]}-{text[6:]}"
 
 
+def age(born: pd.Series, on: pd.Timestamp) -> pd.Series:
+    """Whole years, counting only birthdays that have come."""
+    had_birthday = (born.dt.month < on.month) | (
+        (born.dt.month == on.month) & (born.dt.day <= on.day)
+    )
+    return on.year - born.dt.year - (~had_birthday).astype(int)
+
+
 def pick_season(data: pd.DataFrame, **options) -> int:
     seasons = sorted(data["season_id"].dropna().unique(), reverse=True)
     return st.selectbox("Season", seasons, format_func=season_name, **options)

@@ -68,6 +68,30 @@ last_rosters as (
     from rosters
     qualify row_number() over (partition by player_id order by _loaded_at desc, season_id desc) = 1
 
+),
+
+current_season as (
+
+    select max(season_id) as season_id
+    from rosters
+
+),
+
+-- Mid-trade, a player can be on two rosters. The one that changed last is right.
+current_rosters as (
+
+    select
+        rosters.player_id,
+        rosters.team_abbrev,
+        rosters.sweater_number
+    from rosters
+    inner join current_season on rosters.season_id = current_season.season_id
+    qualify
+        row_number() over (
+            partition by rosters.player_id
+            order by rosters._loaded_at desc, rosters.team_abbrev asc
+        ) = 1
+
 )
 
 select
@@ -88,6 +112,8 @@ select
     players.weight_pounds,
     players.draft_year,
     players.draft_overall_pick,
+    current_rosters.team_abbrev as roster_team_abbrev,
+    current_rosters.sweater_number as roster_sweater_number,
     team_changes.team_id,
     team_changes.valid_from,
     team_changes.valid_to,
@@ -97,3 +123,4 @@ from team_changes
 left join players on team_changes.player_id = players.player_id
 left join last_rosters on team_changes.player_id = last_rosters.player_id
 left join last_games on team_changes.player_id = last_games.player_id
+left join current_rosters on team_changes.player_id = current_rosters.player_id

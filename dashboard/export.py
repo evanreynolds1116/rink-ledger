@@ -3,8 +3,9 @@
     uv run python dashboard/export.py
 
 Every number comes from `mf query`, so each one traces to a definition explained in
-docs/metrics.md. This script joins and renames the results. It never calculates a metric.
-The nightly run commits the files it changes (docs/adr/0020-dashboard-refresh.md).
+docs/metrics.md. Rosters come the same way, as player details without a metric. This script
+joins and renames the results. It never calculates a metric. The nightly run commits the
+files it changes (docs/adr/0020-dashboard-refresh.md).
 """
 
 from __future__ import annotations
@@ -36,6 +37,13 @@ FUNNEL = (
 SHOT_MAP = "unblocked_attempts,goals,goal_rate"
 RINK = "shot__rink_x,shot__rink_y"
 SHOT_5V5 = "{{ Dimension('shot__is_5v5') }}"
+
+BIO = (
+    *("player_name", "position_code", "shoots_catches", "birth_date__day", "birth_country"),
+    *("height_inches", "weight_pounds", "draft_year", "draft_overall_pick"),
+    *("roster_team_abbrev", "roster_sweater_number"),
+)
+ROSTER = ",".join(["player", *(f"player__{name}" for name in BIO)])
 
 # name: (metrics, group by, filters besides the regular season)
 QUERIES = {
@@ -74,6 +82,13 @@ QUERIES = {
         f"player,team__team_abbrev,player_game__sweater_number,{SEASON}",
         [NOT_GOALIES],
     ),
+    "goalie_games": (
+        "games_played",
+        f"player,{SEASON}",
+        ["{{ Dimension('player__position_code') }} = 'G'"],
+    ),
+    # No metric: the players on a current roster, one row each.
+    "roster_players": ("", ROSTER, ["{{ Dimension('player__roster_team_abbrev') }} is not null"]),
     "days": ("team_shot_attempts", "metric_time__day", []),
 }
 
@@ -147,6 +162,39 @@ FILES = {
         where scoring.games_played > 0
         order by player_id, season_id
     """,
+    "rosters": """
+        with latest as (select max(game__season_id) as season_id from skater_scoring)
+        select
+            bio.player__roster_team_abbrev as team,
+            bio.player as player_id,
+            bio.player__player_name as player,
+            bio.player__position_code as position,
+            bio.player__roster_sweater_number as sweater_number,
+            bio.player__shoots_catches as shoots_catches,
+            bio.player__birth_date__day::date as birth_date,
+            bio.player__birth_country as birth_country,
+            bio.player__height_inches as height_inches,
+            bio.player__weight_pounds as weight_pounds,
+            bio.player__draft_year as draft_year,
+            bio.player__draft_overall_pick as draft_overall_pick,
+            latest.season_id,
+            -- Totals for the season, with every team the player was on.
+            coalesce(scoring.games_played, goalies.games_played, 0) as games_played,
+            coalesce(shooting.goals, 0) as goals,
+            coalesce(scoring.points, 0) as points,
+            on_ice.expected_goals_for_pct
+        from roster_players as bio
+        cross join latest
+        left join skater_scoring as scoring
+            on bio.player = scoring.player and latest.season_id = scoring.game__season_id
+        left join skater_shooting as shooting
+            on bio.player = shooting.player and latest.season_id = shooting.game__season_id
+        left join skater_on_ice as on_ice
+            on bio.player = on_ice.player and latest.season_id = on_ice.game__season_id
+        left join goalie_games as goalies
+            on bio.player = goalies.player and latest.season_id = goalies.game__season_id
+        order by team, player_id
+    """,
     "about": "select max(metric_time__day)::date as games_through from days",
 }
 
@@ -155,10 +203,12 @@ def run_query(name: str, folder: Path) -> None:
     """Run one query with MetricFlow's own command line, kept in this process for speed."""
     metrics, group_by, filters = QUERIES[name]
     raw, clean = folder / f"{name}.raw.csv", folder / f"{name}.csv"
-    where = " and ".join([REGULAR_SEASON, *filters])
+    # Without a metric there are no games to filter.
+    where = " and ".join([REGULAR_SEASON, *filters] if metrics else filters)
     metricflow.main(
         [
-            *("query", "--quiet", "--metrics", metrics, "--group-by", group_by),
+            *("query", "--quiet", *(["--metrics", metrics] if metrics else [])),
+            *("--group-by", group_by),
             *("--where", where, "--csv", str(raw)),
         ],
         standalone_mode=False,
