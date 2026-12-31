@@ -58,7 +58,8 @@ Ingestion rules:
 - Re-pull finished games for 7 days, because the league corrects scoring credit after games. Keep every version, so dbt can see what changed.
 - Throttle to about 1 request per second, retry with backoff, and log failures to `raw._load_log`.
 - Backfills take a season or date range as CLI arguments: `rink load --season 20252026`.
-- Optional later: MoneyPuck's free shot CSVs as a cross-check for xG. Check their usage terms and credit them in the README.
+- MoneyPuck's team game file is an outside check on shot attempts, run by hand ([ADR 0024](adr/0024-shot-attempt-check.md)).
+- Optional later: MoneyPuck's free shot CSVs as a cross-check for xG. Free for non-commercial use with credit.
 
 ## Repo structure
 
