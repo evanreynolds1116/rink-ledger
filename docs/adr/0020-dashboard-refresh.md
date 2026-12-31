@@ -1,8 +1,7 @@
 # ADR 0020: The nightly run commits the dashboard's data
 
 - **Date:** 2026-12-30
-- **Status:** Proposed. The project owner approved saving the files straight to `main`; the
-  rest is up for review in the pull request.
+- **Status:** Accepted by the project owner on 2026-12-30.
 
 ## Context
 
