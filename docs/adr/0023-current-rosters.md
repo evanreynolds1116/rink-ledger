@@ -1,7 +1,7 @@
 # ADR 0023: Where the dashboard's rosters come from
 
 - **Date:** 2026-12-30
-- **Status:** Proposed
+- **Status:** Accepted by the project owner on 2026-12-30.
 
 ## Context
 
