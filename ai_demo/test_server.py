@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(
 THIS_SEASON = "season_id = (select max(season_id) from core.dim_game where is_finished)"
 REGULAR = f"{THIS_SEASON} and game_type_id = 2"
 
-# The README's three questions: what to ask the server, and the same thing in SQL.
+# The README's three questions and a 5v5 rate: what to ask the server, and the same in SQL.
 QUESTIONS = {
     "best_defensemen": (
         dict(
@@ -66,6 +66,22 @@ QUESTIONS = {
         where {REGULAR} and xg is not null
         group by player_id
         """.replace("player_id", "shooter_player_id"),
+    ),
+    # The minimum has to count 5v5 minutes too.
+    "best_scoring_rate": (
+        dict(
+            metrics=["points_per_60"],
+            group_by=["player__player_name"],
+            five_on_five=True,
+            minimums=[{"metric": "skater_minutes", "at_least": 300}],
+        ),
+        f"""
+        select player_id, round(sum(points_5v5) * 3600 / sum(toi_seconds_5v5), 4)
+        from hockey.fct_player_game
+        where {REGULAR} and not is_goalie
+        group by player_id
+        having sum(toi_seconds_5v5) >= 300 * 60
+        """,
     ),
 }
 

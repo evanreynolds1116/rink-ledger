@@ -172,6 +172,73 @@ models:
         description: Whether the event belongs to the skater's team.
         data_tests: [not_null]
 
+  - name: int_strength__timed
+    description: >
+      Each game cut at every line change, with how many skaters and goalies each side had on
+      the ice in between (ADR 0021). Games without shift data are missing. Grain: one row
+      per stretch of a period with no line change.
+    columns:
+      - name: stretch_id
+        description: Primary key, `<game_id>-<period_number>-<start_seconds>`.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: NHL game id.
+        data_tests: [not_null]
+      - name: period_number
+        description: 1 to 3 in regulation, 4 and up in overtime.
+        data_tests: [not_null]
+      - name: start_seconds
+        description: Seconds into the period when the stretch started.
+        data_tests: [not_null]
+      - name: end_seconds
+        description: Seconds into the period of the next line change.
+        data_tests: [not_null]
+      - name: duration_seconds
+        description: End minus start.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 1200
+      - name: home_skaters
+        description: Home skaters on the ice.
+      - name: away_skaters
+        description: Away skaters on the ice.
+      - name: home_goalies
+        description: 1 when the home goalie is in, 0 when pulled.
+      - name: away_goalies
+        description: 1 when the away goalie is in, 0 when pulled.
+      - name: is_5v5
+        description: Five skaters and a goalie on each side.
+        data_tests: [not_null]
+
+  - name: int_ice_time__split
+    description: >
+      Each player's ice time at each strength, from the shifts (ADR 0021). Games without
+      shift data are missing. Grain: one row per player per game per strength state.
+    columns:
+      - name: ice_time_id
+        description: Primary key, `<game_id>-<player_id>-<strength_state>`.
+        data_tests: [unique, not_null]
+      - name: game_id
+        description: NHL game id.
+        data_tests: [not_null]
+      - name: player_id
+        description: NHL player id.
+        data_tests: [not_null]
+      - name: team_id
+        description: Team the player was playing for.
+        data_tests: [not_null]
+      - name: is_goalie
+        description: Whether the player was a goalie in this game.
+        data_tests: [not_null]
+      - name: strength_state
+        description: From the player's side, for example `5v4` or `6v5 empty net` (ADR 0003).
+        data_tests: [not_null]
+      - name: toi_seconds
+        description: Seconds on the ice at this strength.
+        data_tests: [not_null]
+
   - name: int_player_teams__observed
     description: >
       Each date a player was seen with a team, from games played and roster changes
@@ -391,6 +458,61 @@ unit_tests:
         - {shift_id: 1-7-2, player_id: 7, is_goalie: false, shift_number: 2, period_number: 1, start_seconds: 55, end_seconds: 70, charted_rows: 1}
         - {shift_id: 1-7-3, player_id: 7, is_goalie: false, shift_number: 3, period_number: 2, start_seconds: 0, end_seconds: 20, charted_rows: 1}
         - {shift_id: 1-9-1, player_id: 9, is_goalie: true, shift_number: 1, period_number: 1, start_seconds: 0, end_seconds: 1200, charted_rows: 1}
+
+  - name: line_changes_cut_a_period_into_stretches
+    description: Also checks that a pulled goalie is not 5v5, however many skaters are on.
+    model: int_strength__timed
+    given:
+      - input: ref('stg_nhl__games')
+        rows: [{game_id: 1, home_team_id: 10, away_team_id: 20}]
+      - input: ref('int_shifts__cleaned')
+        format: sql
+        rows: |
+          -- Five skaters a side for 100 seconds. The away team loses one from 40 to 60, and
+          -- the home team pulls its goalie at 90.
+          select 1 as game_id, 1 as period_number, 10 as team_id, false as is_goalie,
+              i as player_id, 0 as start_seconds, 100 as end_seconds
+          from range(1, 6) as r(i)
+          union all
+          select 1, 1, 20, false, 10 + i, 0, 100 from range(1, 5) as r(i)
+          union all
+          select 1, 1, 20, false, 15, 0, 40
+          union all
+          select 1, 1, 20, false, 15, 60, 100
+          union all
+          select 1, 1, 10, true, 30, 0, 90
+          union all
+          select 1, 1, 20, true, 31, 0, 100
+    expect:
+      rows:
+        - {stretch_id: 1-1-0, end_seconds: 40, home_skaters: 5, away_skaters: 5, home_goalies: 1, is_5v5: true}
+        - {stretch_id: 1-1-40, end_seconds: 60, home_skaters: 5, away_skaters: 4, home_goalies: 1, is_5v5: false}
+        - {stretch_id: 1-1-60, end_seconds: 90, home_skaters: 5, away_skaters: 5, home_goalies: 1, is_5v5: true}
+        - {stretch_id: 1-1-90, end_seconds: 100, home_skaters: 5, away_skaters: 5, home_goalies: 0, is_5v5: false}
+
+  - name: ice_time_is_split_from_the_players_side
+    model: int_ice_time__split
+    given:
+      - input: ref('stg_nhl__games')
+        rows: [{game_id: 1, home_team_id: 10, away_team_id: 20}]
+      - input: ref('int_strength__timed')
+        rows:
+          - {game_id: 1, period_number: 1, start_seconds: 0, duration_seconds: 40, home_skaters: 5, away_skaters: 5, home_goalies: 1, away_goalies: 1}
+          - {game_id: 1, period_number: 1, start_seconds: 40, duration_seconds: 20, home_skaters: 5, away_skaters: 4, home_goalies: 1, away_goalies: 1}
+          - {game_id: 1, period_number: 1, start_seconds: 60, duration_seconds: 30, home_skaters: 5, away_skaters: 5, home_goalies: 1, away_goalies: 1}
+          - {game_id: 1, period_number: 2, start_seconds: 0, duration_seconds: 50, home_skaters: 6, away_skaters: 5, home_goalies: 0, away_goalies: 1}
+      - input: ref('int_shifts__cleaned')
+        rows:
+          - {game_id: 1, player_id: 7, team_id: 10, is_goalie: false, period_number: 1, start_seconds: 0, end_seconds: 60}
+          - {game_id: 1, player_id: 7, team_id: 10, is_goalie: false, period_number: 2, start_seconds: 0, end_seconds: 50}
+          - {game_id: 1, player_id: 8, team_id: 20, is_goalie: false, period_number: 1, start_seconds: 0, end_seconds: 90}
+    expect:
+      rows:
+        - {ice_time_id: 1-7-5v5, toi_seconds: 40}
+        - {ice_time_id: 1-7-5v4, toi_seconds: 20}
+        - {ice_time_id: 1-7-6v5 empty net, toi_seconds: 50}
+        - {ice_time_id: 1-8-5v5, toi_seconds: 70}
+        - {ice_time_id: 1-8-4v5, toi_seconds: 20}
 
   - name: shift_reports_replace_missing_or_wrong_charts
     model: int_shifts__cleaned

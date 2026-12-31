@@ -32,13 +32,25 @@ at 5v5 run from about 40% to 60%.
 - **Mostly luck.** It tends to drift back to 1.000, so a high PDO is a warning, not a
   skill. Over a full season here, teams run from 0.970 to 1.028 at 5v5.
 
-## Points per 60
+## Rates per 60 minutes
 
-`points_per_60`: goals and assists per 60 minutes of ice time.
+What a skater does in 60 minutes of ice time, so players with different roles can be
+compared.
 
-- **Noisy below about 200 minutes.** Set a minimum with `ice_time_minutes`.
-- **All strengths only.** The warehouse has no 5v5 ice time yet, so asking for this at
-  5v5 gives an error, not a wrong answer. Power-play regulars look better for it.
+| Metric | Per 60 minutes on the ice |
+| --- | --- |
+| `points_per_60` | The skater's own goals and assists |
+| `expected_goals_for_per_60` | Expected goals by the skater's team |
+| `expected_goals_against_per_60` | Expected goals by the opponent. Lower is better |
+
+- **Compare players at 5v5.** At all strengths, power-play regulars look better, because
+  scoring is easier there: 5v5 is 82% of skaters' ice time but 66% of their points.
+- **Typical 5v5 points per 60 in 2025-26,** with 500 or more 5v5 minutes: 1.62 for forwards
+  and 0.84 for defensemen. One in ten forwards passed 2.34.
+- **Noisy below about 200 minutes.** Set a minimum with `skater_minutes`.
+- **Two metrics for ice time:** `skater_minutes` can be filtered to 5v5. `ice_time_minutes` is
+  the boxscore's total, goalies included, and cannot. The same goes for `skater_points` and
+  `points`. [ADR 0021](adr/0021-ice-time-by-strength.md) explains how 5v5 is timed.
 
 ## Shot funnel
 

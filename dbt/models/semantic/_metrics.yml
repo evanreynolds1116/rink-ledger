@@ -92,14 +92,28 @@ metrics:
     description: >
       Shooting % plus save %. Tends to drift back to 1, so mostly luck.
 
-  # Scoring rate
+  # A skater's rates per 60 minutes of ice time
   - name: points_per_60
     label: Points per 60
     type: derived
-    expr: points * 60 / nullif(ice_time_minutes, 0)
-    input_metrics: [points, ice_time_minutes]
+    expr: skater_points * 60 / nullif(skater_minutes, 0)
+    input_metrics: [skater_points, skater_minutes]
     description: >
-      Points per 60 minutes of ice time, at all strengths. There is no 5v5 ice time yet.
+      A skater's goals and assists per 60 minutes of ice time.
+  - name: expected_goals_for_per_60
+    label: xGF per 60
+    type: derived
+    expr: on_ice_expected_goals_for * 60 / nullif(skater_minutes, 0)
+    input_metrics: [on_ice_expected_goals_for, skater_minutes]
+    description: >
+      Expected goals by the skater's team per 60 minutes the skater was on the ice.
+  - name: expected_goals_against_per_60
+    label: xGA per 60
+    type: derived
+    expr: (on_ice_expected_goals - on_ice_expected_goals_for) * 60 / nullif(skater_minutes, 0)
+    input_metrics: [on_ice_expected_goals, on_ice_expected_goals_for, skater_minutes]
+    description: >
+      Expected goals by the opponent per 60 minutes the skater was on the ice. Lower is better.
 
   # Shot funnel, from attempt to goal
   - name: unblocked_rate

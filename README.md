@@ -21,7 +21,7 @@ every design choice is written down.
 | Games | 4,817, from October 2023 through December 28, 2026 |
 | Events | 1.5 million, including 574,000 shot attempts |
 | Player shifts | 3.6 million |
-| dbt | 30 models, 431 tests, 48 metrics |
+| dbt | 32 models, 458 tests, 52 metrics |
 
 > **Status:** everything below is built and live. A [nightly run](#the-hosted-copy) keeps a
 > hosted copy of the warehouse and the dashboard up to date. The [plan](docs/PLAN.md) tracks what is left.
@@ -75,6 +75,7 @@ all 4,817 games:
 | Goals | Equal for every team in every game |
 | Shots on goal | Equal for every team in every game |
 | Ice time | Within 5 seconds for all 192,659 player-games |
+| Power-play and shorthanded time, from who was on the ice | Equal to the second for all 288 skaters in the 8 games checked |
 | Plus/minus, from who was on the ice | Equal for 99.94% of 173,393 skater-games |
 | Expected goals, on the 2026-27 season held out of training | 3,660 expected, 3,674 scored |
 
@@ -84,16 +85,14 @@ all 4,817 games:
   stats API refused the queries.
 - Expected goals is too low within 5 feet of the net, and knows nothing about the shooter,
   the goalie or the pass before the shot.
-- There is no 5v5 ice time yet, so points per 60 covers all strengths.
 - Takeaways drop by about a third after 2023-24, probably because the league changed how it
   records them. Do not compare them across that line.
 
 ## What I would do next
 
-1. **5v5 ice time,** so that per-60 rates can compare players in the same situation.
-2. **An outside check on shot attempts,** for example against another public shot dataset.
-3. **A better expected goals model near the net,** where it runs low.
-4. **A cloud warehouse target,** to compare the same models on BigQuery or Redshift.
+1. **An outside check on shot attempts,** for example against another public shot dataset.
+2. **A better expected goals model near the net,** where it runs low.
+3. **A cloud warehouse target,** to compare the same models on BigQuery or Redshift.
 
 ## Run it locally
 

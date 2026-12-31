@@ -47,5 +47,5 @@ share, with 5v5 as a filter and not a separate metric. Three things get in the w
   10,524 rows over five groupings, with no differences.
 - Other strengths, such as the power play, are together in one row for skaters and
   teams. Shot metrics can use every strength.
-- Points per 60 cannot be filtered to 5v5 until there is 5v5 ice time.
+- Points per 60 could not be filtered to 5v5 until there was 5v5 ice time (ADR 0021).
 - `per_60` was planned as a macro. The rate is now a metric, so the macro is not needed.

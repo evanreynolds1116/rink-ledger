@@ -85,12 +85,34 @@ models:
                 max_value: 3600
               config:
                 where: not is_goalie
+      - name: toi_seconds_5v5
+        description: >
+          Time on ice at 5v5 with both goalies in, from the shifts (ADR 0021). Null in games
+          without a shift chart.
+        data_tests:
+          - not_null:
+              config:
+                where: has_shift_data
+          - dbt_utils.expression_is_true:
+              name: ice_time_at_5v5_is_part_of_the_total
+              arguments:
+                expression: between 0 and toi_seconds
+              config:
+                where: has_shift_data
       - name: goals
         description: Goals, without shootouts.
         data_tests: [not_null]
       - name: points
         description: Goals and assists. Goalies can have assists.
         data_tests: [not_null]
+      - name: points_5v5
+        description: Goals and assists on goals scored at 5v5 with both goalies in.
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              name: points_at_5v5_are_part_of_the_total
+              arguments:
+                expression: between 0 and points
       - name: shot_attempts
         description: The player's own attempts, without shootouts and penalty shots.
         data_tests: [not_null]
@@ -149,10 +171,14 @@ models:
       - name: ice_time_minutes
         agg: sum
         expr: toi_seconds / 60.0
-        description: Time on ice in minutes, at all strengths.
+        description: >
+          Time on ice in minutes from the boxscore, goalies included. All strengths only: for
+          5v5, use skater_minutes.
       - name: points
         agg: sum
-        description: Goals and assists, without shootouts.
+        description: >
+          Goals and assists, without shootouts, goalies included. All strengths only: for 5v5,
+          use skater_points.
 
   - name: fct_team_game
     description: >
@@ -210,8 +236,8 @@ models:
 
   - name: fct_player_game_strength
     description: >
-      What happened while each skater was on the ice, split into 5v5 and everything else
-      (ADR 0017). Leaves out goalies and games without shift data. Grain: one row per
+      Each skater's ice time and points, and what happened while they were on the ice, split
+      into 5v5 and everything else (ADR 0017). Leaves out goalies and games without shift data. Grain: one row per
       skater per game per strength split.
     semantic_model:
       name: player_games_by_strength
@@ -262,6 +288,12 @@ models:
         description: True for 5v5 with both goalies in, false for every other strength.
         data_tests: [not_null]
         dimension: categorical
+      - name: toi_seconds
+        description: The skater's time on ice (ADR 0021).
+        data_tests: [not_null]
+      - name: points
+        description: The skater's own goals and assists.
+        data_tests: [not_null]
       - name: shot_attempts_for
         description: Corsi for.
         data_tests: [not_null]
@@ -283,6 +315,18 @@ models:
             One player's regular season or playoffs. Use it for a minimum, such as 500
             minutes this season, because a metric filter ignores the query's other filters.
     metrics:
+      - name: skater_minutes
+        agg: sum
+        expr: toi_seconds / 60.0
+        description: >
+          A skater's time on ice in minutes. Can be filtered to 5v5. Leaves out games without
+          shift data.
+      - name: skater_points
+        agg: sum
+        expr: points
+        description: >
+          A skater's goals and assists. Can be filtered to 5v5. Leaves out games without shift
+          data.
       - name: on_ice_shot_attempts_for
         agg: sum
         expr: shot_attempts_for
@@ -430,6 +474,19 @@ models:
         description: Goals by the opponent.
 
 unit_tests:
+  - name: skater_time_and_points_split_into_5v5_and_the_rest
+    model: fct_player_game_strength
+    given:
+      - input: ref('fct_player_game')
+        rows:
+          - {player_game_id: 1-7, has_shift_data: true, is_goalie: false, toi_seconds: 1000, toi_seconds_5v5: 800, points: 3, points_5v5: 1}
+          - {player_game_id: 1-9, has_shift_data: true, is_goalie: true, toi_seconds: 3600, toi_seconds_5v5: 2900, points: 1, points_5v5: 1}
+          - {player_game_id: 2-7, has_shift_data: false, is_goalie: false, toi_seconds: 900, toi_seconds_5v5: null, points: 1, points_5v5: 0}
+    expect:
+      rows:
+        - {player_game_strength_id: 1-7-5v5, is_5v5: true, toi_seconds: 800, points: 1}
+        - {player_game_strength_id: 1-7-other, is_5v5: false, toi_seconds: 200, points: 2}
+
   - name: other_strengths_are_what_5v5_leaves
     model: fct_team_game_strength
     given:
@@ -446,10 +503,10 @@ unit_tests:
     given:
       - input: ref('stg_nhl__player_games')
         rows:
-          - {player_game_id: 1-7, game_id: 1, player_id: 7, team_id: 10, is_home: true, position_code: C}
-          - {player_game_id: 1-8, game_id: 1, player_id: 8, team_id: 20, is_home: false, position_code: D}
-          - {player_game_id: 1-9, game_id: 1, player_id: 9, team_id: 10, is_home: true, position_code: G}
-          - {player_game_id: 2-7, game_id: 2, player_id: 7, team_id: 10, is_home: true, position_code: C}
+          - {player_game_id: 1-7, game_id: 1, player_id: 7, team_id: 10, is_home: true, position_code: C, toi_seconds: 900}
+          - {player_game_id: 1-8, game_id: 1, player_id: 8, team_id: 20, is_home: false, position_code: D, toi_seconds: 700}
+          - {player_game_id: 1-9, game_id: 1, player_id: 9, team_id: 10, is_home: true, position_code: G, toi_seconds: 3600}
+          - {player_game_id: 2-7, game_id: 2, player_id: 7, team_id: 10, is_home: true, position_code: C, toi_seconds: 800}
       - input: ref('dim_game')
         rows:
           - {game_id: 1, game_date: 2025-01-01, home_team_id: 10, away_team_id: 20}
@@ -466,8 +523,8 @@ unit_tests:
           - {event_id: s, game_id: 1, shooter_player_id: 7, strength_state: 1v0, strength_category: shootout, is_unblocked_attempt: true, is_official_shot_on_goal: false, is_goal: true}
       - input: ref('stg_nhl__goal_credits')
         rows:
-          - {game_id: 1, period_type: REG, scoring_player_id: 7, assist1_player_id: 9}
-          - {game_id: 1, period_type: SO, scoring_player_id: 7}
+          - {event_id: g, game_id: 1, period_type: REG, scoring_player_id: 7, assist1_player_id: 9}
+          - {event_id: s, game_id: 1, period_type: SO, scoring_player_id: 7}
       - input: ref('int_events__players_on_ice')
         rows:
           - {event_id: g, game_id: 1, player_id: 7, is_event_team: true}
@@ -477,12 +534,18 @@ unit_tests:
       - input: ref('int_shifts__cleaned')
         rows:
           - {game_id: 1}
+      - input: ref('int_ice_time__split')
+        rows:
+          - {game_id: 1, player_id: 7, strength_state: 5v5, toi_seconds: 600}
+          - {game_id: 1, player_id: 7, strength_state: 5v4, toi_seconds: 300}
+          # Two seconds more than the boxscore has.
+          - {game_id: 1, player_id: 8, strength_state: 5v5, toi_seconds: 702}
     expect:
       rows:
-        - {player_game_id: 1-7, player_key: 7-a, goals: 1, points: 1, shot_attempts: 2, shots_on_goal: 2, has_shift_data: true, on_ice_shot_attempts_for: 2, on_ice_shot_attempts_against: 0, on_ice_goals_for: 1, on_ice_shot_attempts_for_5v5: 1}
-        - {player_game_id: 1-8, player_key: null, goals: 0, points: 0, shot_attempts: 0, shots_on_goal: 0, has_shift_data: true, on_ice_shot_attempts_for: 0, on_ice_shot_attempts_against: 1, on_ice_goals_for: 0, on_ice_shot_attempts_for_5v5: 0}
-        - {player_game_id: 1-9, player_key: null, goals: 0, points: 1, shot_attempts: 0, shots_on_goal: 0, has_shift_data: true, on_ice_shot_attempts_for: null, on_ice_shot_attempts_against: null, on_ice_goals_for: null, on_ice_shot_attempts_for_5v5: null}
-        - {player_game_id: 2-7, player_key: 7-b, goals: 0, points: 0, shot_attempts: 0, shots_on_goal: 0, has_shift_data: false, on_ice_shot_attempts_for: null, on_ice_shot_attempts_against: null, on_ice_goals_for: null, on_ice_shot_attempts_for_5v5: null}
+        - {player_game_id: 1-7, player_key: 7-a, goals: 1, points: 1, toi_seconds_5v5: 600, points_5v5: 1, shot_attempts: 2, shots_on_goal: 2, has_shift_data: true, on_ice_shot_attempts_for: 2, on_ice_shot_attempts_against: 0, on_ice_goals_for: 1, on_ice_shot_attempts_for_5v5: 1}
+        - {player_game_id: 1-8, player_key: null, goals: 0, points: 0, toi_seconds_5v5: 700, points_5v5: 0, shot_attempts: 0, shots_on_goal: 0, has_shift_data: true, on_ice_shot_attempts_for: 0, on_ice_shot_attempts_against: 1, on_ice_goals_for: 0, on_ice_shot_attempts_for_5v5: 0}
+        - {player_game_id: 1-9, player_key: null, goals: 0, points: 1, toi_seconds_5v5: 0, points_5v5: 1, shot_attempts: 0, shots_on_goal: 0, has_shift_data: true, on_ice_shot_attempts_for: null, on_ice_shot_attempts_against: null, on_ice_goals_for: null, on_ice_shot_attempts_for_5v5: null}
+        - {player_game_id: 2-7, player_key: 7-b, goals: 0, points: 0, toi_seconds_5v5: null, points_5v5: 0, shot_attempts: 0, shots_on_goal: 0, has_shift_data: false, on_ice_shot_attempts_for: null, on_ice_shot_attempts_against: null, on_ice_goals_for: null, on_ice_shot_attempts_for_5v5: null}
 
   - name: overtime_losses_earn_a_point_only_in_the_regular_season
     description: Also checks that a finished game waits for its events before it gets rows.
