@@ -34,7 +34,8 @@ The first rush rule pointed the wrong way.
    different situations, and would distort a simple model. Shootouts are not in the
    table at all.
 3. **Distance and angle** are measured to the center of the net, at x = 89, y = 0. The
-   angle is 0 straight in front, 90 on the goal line and more behind the net.
+   angle is 0 straight in front, 90 on the goal line and more behind the net. ADR 0022 adds
+   how far the shot is inside the crease.
 4. **Rebound:** the event just before is an attempt by the same team, 2 to 4 seconds
    earlier. Blocked attempts count.
 5. **Quick follow-up:** the same, 0 or 1 second earlier. These rarely score, so they get

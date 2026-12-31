@@ -19,8 +19,9 @@ at 5v5 run from about 40% to 60%.
 - **Score effects:** trailing teams shoot more. Of all 5v5 attempts here, 35% came from
   the trailing team and 29% from the leading one.
 - **Skater numbers belong to everyone on the ice,** not to that skater alone.
-- **xGF% is only as good as the xG model,** which is simple and rates shots right at the
-  net too low ([ADR 0015](adr/0015-xg-model.md)).
+- **xGF% is only as good as the xG model,** which is simple: it cannot see passes, screens or
+  who is shooting, and rates sharp angles too high ([ADR 0015](adr/0015-xg-model.md),
+  [ADR 0022](adr/0022-xg-inside-the-crease.md)).
 - Shots blocked by a teammate count toward CF% ([ADR 0006](adr/0006-shot-attempts.md)).
   CF% has not been checked against the league's own totals.
 

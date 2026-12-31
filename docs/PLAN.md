@@ -120,8 +120,8 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 | `int_events__players_on_ice` | One row per event × skater on ice | Range join of event time to shift start/end. Document the boundary rule (a shift ending at the second of a faceoff) in an ADR |
 | `int_strength__timed` | One row per stretch between line changes | Counts skaters and goalies on each side, to time each strength (ADR 0021) |
 | `int_ice_time__split` | One row per player per game per strength state | Splits ice time by strength, for 5v5 per-60 rates |
-| `int_shots__features` | One row per unblocked shot | Distance, angle, shot type, rebound, quick follow-up and rush, the inputs to xG (ADR 0014) |
-| `int_shots__xg` | One row per unblocked shot | Simple, documented xG: logistic regression on distance, angle, shot type, rebound, quick follow-up, rush and power play, trained once in Python and applied in SQL from seeded coefficients (ADR 0015) |
+| `int_shots__features` | One row per unblocked shot | Distance, feet inside the crease, angle, shot type, rebound, quick follow-up and rush, the inputs to xG (ADR 0014, ADR 0022) |
+| `int_shots__xg` | One row per unblocked shot | Simple, documented xG: logistic regression on distance, feet inside the crease, angle, shot type, rebound, quick follow-up, rush and power play, trained once in Python and applied in SQL from seeded coefficients (ADR 0015) |
 
 ### Marts: dimensions
 

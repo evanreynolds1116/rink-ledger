@@ -297,6 +297,14 @@ models:
               arguments:
                 min_value: 0
                 max_value: 200
+      - name: feet_inside_crease
+        description: How far the shot is inside 6 feet of the net. 0 from farther out (ADR 0022).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 6
       - name: angle_degrees
         description: 0 straight in front, 90 on the goal line, more behind the net.
         data_tests:
@@ -330,7 +338,7 @@ models:
   - name: int_shots__xg
     description: >
       Expected goals (xG): the chance that a shot scores, from a logistic regression
-      trained in `dbt/analyses/xg_model.ipynb` (ADR 0015). Grain: one row per unblocked
+      trained in `dbt/analyses/xg_model.ipynb` (ADR 0015, ADR 0022). Grain: one row per unblocked
       shot attempt.
     columns:
       - name: event_id
@@ -379,16 +387,18 @@ unit_tests:
           - {term: is_quick_follow_up, coefficient: 128}
           - {term: is_rush, coefficient: 256}
           - {term: is_power_play, coefficient: 512}
+          - {term: feet_inside_crease, coefficient: 1024}
       - input: ref('int_shots__features')
         rows:
-          - {event_id: wrist, shot_type_group: wrist, distance_feet: 4, angle_degrees: 4, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
-          - {event_id: snap, shot_type_group: snap, distance_feet: 134, angle_degrees: 0, is_rebound: true, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
-          - {event_id: slap, shot_type_group: slap, distance_feet: 266, angle_degrees: 0, is_rebound: false, is_quick_follow_up: true, is_rush: false, strength_category: short_handed, is_xg_eligible: true}
-          - {event_id: backhand, shot_type_group: backhand, distance_feet: 530, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: true, strength_category: even_strength, is_xg_eligible: true}
-          - {event_id: deflected, shot_type_group: deflected, distance_feet: 1058, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: power_play, is_xg_eligible: true}
-          - {event_id: other, shot_type_group: other, distance_feet: 66, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
+          - {event_id: wrist, shot_type_group: wrist, distance_feet: 4, feet_inside_crease: 0, angle_degrees: 4, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
+          - {event_id: snap, shot_type_group: snap, distance_feet: 134, feet_inside_crease: 0, angle_degrees: 0, is_rebound: true, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
+          - {event_id: slap, shot_type_group: slap, distance_feet: 266, feet_inside_crease: 0, angle_degrees: 0, is_rebound: false, is_quick_follow_up: true, is_rush: false, strength_category: short_handed, is_xg_eligible: true}
+          - {event_id: backhand, shot_type_group: backhand, distance_feet: 530, feet_inside_crease: 0, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: true, strength_category: even_strength, is_xg_eligible: true}
+          - {event_id: deflected, shot_type_group: deflected, distance_feet: 1058, feet_inside_crease: 0, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: power_play, is_xg_eligible: true}
+          - {event_id: other, shot_type_group: other, distance_feet: 66, feet_inside_crease: 0, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
+          - {event_id: in_crease, shot_type_group: wrist, distance_feet: 2050, feet_inside_crease: 1, angle_degrees: 0, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: true}
           # An empty net, for example.
-          - {event_id: not_covered, shot_type_group: wrist, distance_feet: 4, angle_degrees: 4, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: false}
+          - {event_id: not_covered, shot_type_group: wrist, distance_feet: 4, feet_inside_crease: 0, angle_degrees: 4, is_rebound: false, is_quick_follow_up: false, is_rush: false, strength_category: even_strength, is_xg_eligible: false}
     expect:
       rows:
         - {event_id: wrist, xg: 0.5}
@@ -397,6 +407,7 @@ unit_tests:
         - {event_id: backhand, xg: 0.5}
         - {event_id: deflected, xg: 0.5}
         - {event_id: other, xg: 0.5}
+        - {event_id: in_crease, xg: 0.5}
         - {event_id: not_covered, xg: null}
 
   - name: shot_features_describe_the_shot_and_the_play_before_it
@@ -422,14 +433,17 @@ unit_tests:
           # Blocked shots and shootouts are left out.
           - {event_id: blocked, game_id: 1, period_number: 1, period_type: REG, sort_order: 10, period_seconds_elapsed: 200, event_type: blocked-shot, event_owner_team_id: 10, x_coord_attacking: 60, y_coord_attacking: 0, shot_type: wrist, strength_category: even_strength, is_opponent_net_empty: false}
           - {event_id: shootout, game_id: 1, period_number: 1, period_type: SO, sort_order: 11, period_seconds_elapsed: 0, event_type: goal, event_owner_team_id: 10, x_coord_attacking: 80, y_coord_attacking: 0, shot_type: wrist, strength_category: shootout, is_opponent_net_empty: false}
+          # 3 feet out and 4 to the side, so 5 feet from the net and 1 inside the crease.
+          - {event_id: in_crease, game_id: 2, period_number: 1, period_type: REG, sort_order: 1, period_seconds_elapsed: 300, event_type: shot-on-goal, event_owner_team_id: 10, x_coord_attacking: 86, y_coord_attacking: 4, shot_type: wrist, strength_category: even_strength, is_opponent_net_empty: false}
     expect:
       rows:
-        - {event_id: straight, is_goal: false, is_xg_eligible: true, distance_feet: 20, angle_degrees: 0, shot_type_group: wrist, is_quick_follow_up: false, is_rebound: false, is_rush: false}
-        - {event_id: rebound, is_goal: true, is_xg_eligible: true, distance_feet: 10, angle_degrees: 90, shot_type_group: deflected, is_quick_follow_up: false, is_rebound: true, is_rush: false}
-        - {event_id: rush, is_goal: false, is_xg_eligible: true, distance_feet: 50, angle_degrees: 36.86989764584402, shot_type_group: other, is_quick_follow_up: false, is_rebound: false, is_rush: true}
-        - {event_id: empty, is_goal: true, is_xg_eligible: false, distance_feet: 100, angle_degrees: 0, shot_type_group: snap, is_quick_follow_up: false, is_rebound: false, is_rush: false}
-        - {event_id: other_team, is_goal: false, is_xg_eligible: true, distance_feet: 50, angle_degrees: 53.13010235415598, shot_type_group: slap, is_quick_follow_up: false, is_rebound: false, is_rush: true}
-        - {event_id: quick, is_goal: false, is_xg_eligible: true, distance_feet: 50, angle_degrees: 53.13010235415598, shot_type_group: slap, is_quick_follow_up: true, is_rebound: false, is_rush: false}
+        - {event_id: in_crease, is_goal: false, is_xg_eligible: true, distance_feet: 5, feet_inside_crease: 1, angle_degrees: 53.13010235415598, shot_type_group: wrist, is_quick_follow_up: false, is_rebound: false, is_rush: false}
+        - {event_id: straight, is_goal: false, is_xg_eligible: true, distance_feet: 20, feet_inside_crease: 0, angle_degrees: 0, shot_type_group: wrist, is_quick_follow_up: false, is_rebound: false, is_rush: false}
+        - {event_id: rebound, is_goal: true, is_xg_eligible: true, distance_feet: 10, feet_inside_crease: 0, angle_degrees: 90, shot_type_group: deflected, is_quick_follow_up: false, is_rebound: true, is_rush: false}
+        - {event_id: rush, is_goal: false, is_xg_eligible: true, distance_feet: 50, feet_inside_crease: 0, angle_degrees: 36.86989764584402, shot_type_group: other, is_quick_follow_up: false, is_rebound: false, is_rush: true}
+        - {event_id: empty, is_goal: true, is_xg_eligible: false, distance_feet: 100, feet_inside_crease: 0, angle_degrees: 0, shot_type_group: snap, is_quick_follow_up: false, is_rebound: false, is_rush: false}
+        - {event_id: other_team, is_goal: false, is_xg_eligible: true, distance_feet: 50, feet_inside_crease: 0, angle_degrees: 53.13010235415598, shot_type_group: slap, is_quick_follow_up: false, is_rebound: false, is_rush: true}
+        - {event_id: quick, is_goal: false, is_xg_eligible: true, distance_feet: 50, feet_inside_crease: 0, angle_degrees: 53.13010235415598, shot_type_group: slap, is_quick_follow_up: true, is_rebound: false, is_rush: false}
 
   - name: overlapping_shifts_are_merged
     model: int_shifts__cleaned

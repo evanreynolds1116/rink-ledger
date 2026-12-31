@@ -38,7 +38,7 @@ seeds:
 
   - name: xg_coefficients
     description: >
-      The expected goals model (ADR 0015). Written by `dbt/analyses/xg_model.ipynb`; do
+      The expected goals model (ADR 0015, ADR 0022). Written by `dbt/analyses/xg_model.ipynb`; do
       not edit by hand. After a change, run `dbt build --full-refresh`.
     config:
       column_types:
@@ -53,6 +53,7 @@ seeds:
                 values:
                   - intercept
                   - distance_feet
+                  - feet_inside_crease
                   - angle_degrees
                   - is_snap
                   - is_slap

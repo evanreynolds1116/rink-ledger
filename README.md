@@ -21,7 +21,7 @@ every design choice is written down.
 | Games | 4,817, from October 2023 through December 28, 2026 |
 | Events | 1.5 million, including 574,000 shot attempts |
 | Player shifts | 3.6 million |
-| dbt | 32 models, 458 tests, 52 metrics |
+| dbt | 32 models, 461 tests, 52 metrics |
 
 > **Status:** everything below is built and live. A [nightly run](#the-hosted-copy) keeps a
 > hosted copy of the warehouse and the dashboard up to date. The [plan](docs/PLAN.md) tracks what is left.
@@ -77,13 +77,13 @@ all 4,817 games:
 | Ice time | Within 5 seconds for all 192,659 player-games |
 | Power-play and shorthanded time, from who was on the ice | Equal to the second for all 288 skaters in the 8 games checked |
 | Plus/minus, from who was on the ice | Equal for 99.94% of 173,393 skater-games |
-| Expected goals, on the 2026-27 season held out of training | 3,660 expected, 3,674 scored |
+| Expected goals, on the 2026-27 season held out of training | 3,666 expected, 3,674 scored. Within 6 feet of the net, 308 and 315 |
 
 **Known limits**
 
 - Shot attempts (Corsi) have not been compared with the league's own totals, because its
   stats API refused the queries.
-- Expected goals is too low within 5 feet of the net, and knows nothing about the shooter,
+- Expected goals is a little high for sharp angles, and knows nothing about the shooter,
   the goalie or the pass before the shot.
 - Takeaways drop by about a third after 2023-24, probably because the league changed how it
   records them. Do not compare them across that line.
@@ -91,7 +91,7 @@ all 4,817 games:
 ## What I would do next
 
 1. **An outside check on shot attempts,** for example against another public shot dataset.
-2. **A better expected goals model near the net,** where it runs low.
+2. **Better expected goals from sharp angles,** where it runs high.
 3. **A cloud warehouse target,** to compare the same models on BigQuery or Redshift.
 
 ## Run it locally
@@ -203,6 +203,10 @@ through December 28:
 | Best 5v5 xGF% among defensemen with 500+ minutes this season? | `expected_goals_for_pct` by player, 5v5, position D, `ice_time_minutes` at least 500 | K'Andre Miller 61.9%, Shayne Gostisbehere 61.7%, Sean Walker 60.7%, of 152 who qualify |
 | Which team's shot funnel drops most between unblocked and on goal? | `on_goal_rate` by team, lowest first | Chicago Blackhawks: 61.7% of unblocked attempts were on goal. Then Utah 62.9%, Edmonton 63.8% |
 | Which skaters have beaten their expected goals by the most this season? | `goals_above_expected` by player | Cutter Gauthier +14.8 (31 goals from 16.2 xG), Connor McDavid +9.5, Leon Draisaitl +9.3 |
+
+The expected goals model was improved later that day
+([ADR 0022](docs/adr/0022-xg-inside-the-crease.md)), so the first and third answers now come out
+slightly different: K'Andre Miller leads with 62.2%, and Cutter Gauthier with +14.9.
 
 `uv run pytest ai_demo` checks these requests against plain SQL on whatever data is loaded.
 It does not call a model, so read the wording of an answer with the usual care.
