@@ -1,7 +1,7 @@
 # ADR 0021: Ice time by strength
 
 - **Date:** 2026-12-30
-- **Status:** Proposed
+- **Status:** Accepted by the project owner on 2026-12-30.
 
 ## Context
 
