@@ -4,6 +4,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 from common import colors, load, pick_season, reference_line, show
+from teams import team_heading
 
 STAGES = {
     "Attempts": "shot_attempts",
@@ -33,6 +34,7 @@ with two:
     team = st.selectbox("Team", sorted(teams["team"]), key="team")
 row = teams[teams["team"] == team].iloc[0]
 
+st.html(team_heading(team))
 tiles = st.columns(3)
 for tile, (step, (field, meaning)) in zip(tiles, STEPS.items(), strict=True):
     gap = (row[field] - league[field]) * 100
@@ -49,7 +51,7 @@ bars = alt.Chart(funnel).encode(
         alt.Tooltip("count:Q", title="Count", format=",.0f"),
     ],
 )
-st.subheader(f"{team}, from attempt to goal")
+st.subheader("From attempt to goal")
 show(
     (
         bars.mark_bar(color=c["series"], size=24, cornerRadiusEnd=4)

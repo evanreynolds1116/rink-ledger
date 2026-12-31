@@ -67,6 +67,11 @@ QUERIES = {
         f"player,team__team_abbrev,{SEASON}",
         [NOT_GOALIES],
     ),
+    "skater_numbers": (
+        "games_played",
+        f"player,team__team_abbrev,player_game__sweater_number,{SEASON}",
+        [NOT_GOALIES],
+    ),
     "days": ("team_shot_attempts", "metric_time__day", []),
 }
 
@@ -109,7 +114,7 @@ FILES = {
             scoring.player__player_name as player,
             scoring.player__position_code as position,
             scoring.game__season_id as season_id,
-            teams.teams,
+            teams.teams, numbers.sweater_number,
             scoring.games_played, scoring.ice_time_minutes, scoring.points, scoring.points_per_60,
             coalesce(shooting.goals, 0) as goals,  -- no row if the skater never shot
             shooting.goals_with_xg, shooting.expected_goals, shooting.goals_above_expected,
@@ -124,6 +129,19 @@ FILES = {
                 ) as teams
             from skater_teams where games_played > 0 group by all
         ) as teams using (player, game__season_id)
+        left join (
+            -- The number worn most for the first team listed above.
+            select player, game__season_id, player_game__sweater_number as sweater_number
+            from skater_numbers as worn
+            inner join skater_teams as teams using (player, game__season_id, team__team_abbrev)
+            where worn.games_played > 0
+            qualify row_number() over (
+                partition by player, game__season_id
+                order by
+                    teams.games_played desc, team__team_abbrev,
+                    worn.games_played desc, sweater_number
+            ) = 1
+        ) as numbers using (player, game__season_id)
         where scoring.games_played > 0
         order by player_id, season_id
     """,

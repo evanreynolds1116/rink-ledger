@@ -185,6 +185,7 @@ select
     player_games.is_home,
     player_games.position_code,
     player_games.position_code = 'G' as is_goalie,
+    player_games.sweater_number,
 
     -- ice time
     player_games.toi_seconds,

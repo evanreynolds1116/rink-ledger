@@ -21,7 +21,7 @@ every design choice is written down.
 | Games | 4,817, from October 2023 through December 28, 2026 |
 | Events | 1.5 million, including 574,000 shot attempts |
 | Player shifts | 3.6 million |
-| dbt | 30 models, 430 tests, 48 metrics |
+| dbt | 30 models, 431 tests, 48 metrics |
 
 > **Status:** everything below is built and live. A [nightly run](#the-hosted-copy) keeps a
 > hosted copy of the warehouse up to date; the dashboard shows games through December 28,

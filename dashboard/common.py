@@ -29,10 +29,16 @@ DARK = {
 
 
 @st.cache_data
+def read(path: str, modified: int) -> pd.DataFrame:
+    """Read a file once for each time it changes. `modified` is only part of the cache key."""
+    with duckdb.connect() as con:
+        return con.execute(f"from '{path}'").df()
+
+
 def load(name: str) -> pd.DataFrame:
     """One of the files that export.py writes."""
-    with duckdb.connect() as con:
-        return con.execute(f"from '{(DATA / f'{name}.parquet').as_posix()}'").df()
+    path = DATA / f"{name}.parquet"
+    return read(path.as_posix(), path.stat().st_mtime_ns)
 
 
 def colors() -> dict:

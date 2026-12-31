@@ -4,6 +4,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 from common import colors, load, reference_line, season_name, show
+from teams import nameplate
 
 FEW_MINUTES = 200
 
@@ -61,7 +62,15 @@ career = skaters[skaters["player_id"] == player_id].sort_values("season_id")
 career = career.assign(season=career["season_id"].map(season_name))
 now = career.iloc[-1]
 
-st.subheader(f"{now['season']}, {now['teams']}")
+st.html(
+    nameplate(
+        now["player"],
+        now["position"],
+        now["sweater_number"],
+        now["teams"].split(", "),
+        now["season"],
+    )
+)
 if now["ice_time_minutes"] < FEW_MINUTES:
     st.info(f"Only {now['ice_time_minutes']:,.0f} minutes played, so rates can swing widely.")
 

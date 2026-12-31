@@ -1,5 +1,6 @@
 """Every page runs on the saved files, with every choice of season and measure."""
 
+import os
 import re
 from pathlib import Path
 
@@ -66,3 +67,16 @@ def test_every_exported_metric_is_defined_in_the_semantic_layer(monkeypatch):
     defined = set(re.findall(r"- name: (\w+)", models))
     used = {name for metrics, _, _ in export.QUERIES.values() for name in metrics.split(",")}
     assert used <= defined
+
+
+def test_a_new_export_is_shown_without_a_restart(monkeypatch, tmp_path):
+    # The public site keeps running while a merge replaces its files.
+    monkeypatch.syspath_prepend(str(HERE))
+    import common
+
+    monkeypatch.setattr(common, "DATA", tmp_path)
+    target = tmp_path / "about.parquet"
+    for time, value in enumerate(("old", "new"), start=1):
+        duckdb.sql(f"copy (select '{value}' as v) to '{target.as_posix()}' (format parquet)")
+        os.utime(target, (time, time))
+        assert common.load("about")["v"].iloc[0] == value

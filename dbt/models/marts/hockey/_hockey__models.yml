@@ -70,6 +70,10 @@ models:
         description: Position in this game, C, L, R, D or G.
         data_tests: [not_null]
         dimension: categorical
+      - name: sweater_number
+        description: The number the player wore in this game.
+        data_tests: [not_null]
+        dimension: categorical
       - name: toi_seconds
         description: Time on ice, from the boxscore. 0 for a backup goalie who did not play.
         data_tests:
