@@ -1,7 +1,8 @@
 # ADR 0024: Checking shot attempts against an outside count
 
 - **Date:** 2026-12-31
-- **Status:** Proposed. Follows up on ADR 0006, whose definition had not been checked.
+- **Status:** Accepted by the project owner on 2026-12-31. Follows up on ADR 0006, whose
+  definition had not been checked.
 
 ## Context
 
