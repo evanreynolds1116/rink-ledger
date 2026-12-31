@@ -9,6 +9,7 @@ page = st.navigation(
     [
         st.Page("views/shot_map.py", title="Shot map", icon=":material/target:", default=True),
         st.Page("views/team_trends.py", title="Team trends", icon=":material/show_chart:"),
+        st.Page("views/team_rosters.py", title="Team rosters", icon=":material/groups:"),
         st.Page("views/player_cards.py", title="Player cards", icon=":material/person:"),
         st.Page("views/shot_funnel.py", title="Shot funnel", icon=":material/filter_alt:"),
     ]

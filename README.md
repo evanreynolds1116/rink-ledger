@@ -21,7 +21,7 @@ every design choice is written down.
 | Games | 4,817, from October 2023 through December 28, 2026 |
 | Events | 1.5 million, including 574,000 shot attempts |
 | Player shifts | 3.6 million |
-| dbt | 32 models, 461 tests, 52 metrics |
+| dbt | 32 models, 462 tests, 52 metrics |
 
 > **Status:** everything below is built and live. A [nightly run](#the-hosted-copy) keeps a
 > hosted copy of the warehouse and the dashboard up to date. The [plan](docs/PLAN.md) tracks what is left.
@@ -166,8 +166,10 @@ On Windows, also set `PYTHONUTF8=1`, or `mf` stops when it prints an emoji.
 **[Open it here](https://rink-ledger-fuhpayhmfcrohuxvso6szc.streamlit.app/).** If nobody has visited for 12 hours, it asks you to wake it, which
 takes a moment.
 
-Four pages in Streamlit: a shot map, 5v5 team trends, player cards and the shot funnel.
-Every number comes from the metrics above ([ADR 0018](docs/adr/0018-dashboard-tool.md)).
+Five pages in Streamlit: a shot map, 5v5 team trends, team rosters, player cards and the shot
+funnel. Every number comes from the metrics above
+([ADR 0018](docs/adr/0018-dashboard-tool.md)), and rosters come through the same layer
+([ADR 0023](docs/adr/0023-current-rosters.md)).
 
 To run it yourself:
 

@@ -127,7 +127,7 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 
 | Model | Grain | Notes |
 | --- | --- | --- |
-| `dim_player` | One row per player per period of team membership (SCD2) | Built from games played and `snap_player_team` (ADR 0010); has `valid_from`, `valid_to`, `is_current` |
+| `dim_player` | One row per player per period of team membership (SCD2) | Built from games played and `snap_player_team` (ADR 0010); has `valid_from`, `valid_to`, `is_current`, and the team on the current roster (ADR 0023) |
 | `dim_team` | One row per NHL team id | Includes franchise, conference and division (ADR 0005) |
 | `dim_game` | One row per game | Season, game type, venue, final score, OT/SO flag |
 | `dim_date` | One row per calendar date | Generated with a macro; season and week attributes |
@@ -238,7 +238,7 @@ Done when a traded player's games attach to the right team on each date, and at 
 
 - [x] Semantic models and the metrics in the table above; `mf validate-configs` in CI
 - [x] `docs/metrics.md` glossary
-- [x] Streamlit dashboard (ADR 0018), built and then public: league shot map, team 5v5 trends, player cards, shot funnel by team
+- [x] Streamlit dashboard (ADR 0018), built and then public: league shot map, team 5v5 trends, player cards, shot funnel by team. Team rosters added later (ADR 0023)
 - [x] AI query demo through MetricFlow, with three worked examples in the README
 - [x] README polish: architecture diagram, design decisions, what you would do next
 

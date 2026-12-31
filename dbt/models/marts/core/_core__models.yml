@@ -368,7 +368,7 @@ models:
     description: >
       Players and the team they were with over time (SCD2, ADR 0010). To join a game,
       match `player_id` and take the row where the game date is on or after `valid_from`
-      and before `valid_to`. Names, position and size are the latest known on every row.
+      and before `valid_to`. Names, bio and roster team are the latest known on every row.
       Grain: one row per player per period with a team.
     semantic_model:
       name: players
@@ -399,6 +399,37 @@ models:
           - accepted_values:
               arguments:
                 values: [C, L, R, D, G]
+        dimension: categorical
+      - name: shoots_catches
+        description: L or R. The hand a skater shoots with, or a goalie catches with.
+        dimension: categorical
+      - name: birth_date
+        description: Date of birth.
+        granularity: day
+        dimension:
+          type: time
+      - name: birth_country
+        description: Three-letter country code, for example CAN.
+        dimension: categorical
+      - name: height_inches
+        description: Height in inches.
+        dimension: categorical
+      - name: weight_pounds
+        description: Weight in pounds.
+        dimension: categorical
+      - name: draft_year
+        description: Year drafted. Null if the player never was.
+        dimension: categorical
+      - name: draft_overall_pick
+        description: Overall pick in the draft, from 1.
+        dimension: categorical
+      - name: roster_team_abbrev
+        description: >
+          Team whose current roster lists the player, the same on every row. Null if none does,
+          for example in the minors. For the team in a past game, use `team_id` (ADR 0023).
+        dimension: categorical
+      - name: roster_sweater_number
+        description: Sweater number on the current roster.
         dimension: categorical
       - name: team_id
         description: Team during this period.
@@ -553,6 +584,7 @@ unit_tests:
           - {player_id: 7, observed_on: 2025-03-03, team_id: 10, seen_in: game}
           # On a roster, never dressed, no bio yet.
           - {player_id: 8, observed_on: 2025-03-01, team_id: 20, seen_in: roster}
+          - {player_id: 9, observed_on: 2024-03-01, team_id: 10, seen_in: game}
       - input: ref('stg_nhl__players')
         rows:
           - {player_id: 7, first_name: Mikko, last_name: Example, position_code: R}
@@ -561,13 +593,19 @@ unit_tests:
           - {player_id: 7, game_id: 1, player_name: M. Example, position_code: L}
       - input: ref('stg_nhl__rosters')
         rows:
-          - {player_id: 8, first_name: New, last_name: Player, position_code: D}
+          # Mid-trade, on two rosters. The later one is right.
+          - {player_id: 7, team_abbrev: DET, season_id: 20242025, sweater_number: 9, _loaded_at: 2025-03-02 10:00:00}
+          - {player_id: 7, team_abbrev: BOS, season_id: 20242025, sweater_number: 5, _loaded_at: 2025-03-01 10:00:00}
+          - {player_id: 8, first_name: New, last_name: Player, position_code: D, team_abbrev: BOS, season_id: 20242025, sweater_number: 44, _loaded_at: 2025-03-01 10:00:00}
+          # Only on last season's roster.
+          - {player_id: 9, first_name: Old, last_name: Player, position_code: C, team_abbrev: DET, season_id: 20232024, sweater_number: 3, _loaded_at: 2025-03-03 10:00:00}
     expect:
       rows:
-        - {player_key: 7-2025-01-01, player_name: Mikko Example, position_code: R, team_id: 10, valid_from: 2025-01-01, valid_to: 2025-02-01, is_current: false, valid_from_source: game}
-        - {player_key: 7-2025-02-01, player_name: Mikko Example, position_code: R, team_id: 20, valid_from: 2025-02-01, valid_to: 2025-03-01, is_current: false, valid_from_source: game}
-        - {player_key: 7-2025-03-01, player_name: Mikko Example, position_code: R, team_id: 10, valid_from: 2025-03-01, valid_to: null, is_current: true, valid_from_source: roster}
-        - {player_key: 8-2025-03-01, player_name: New Player, position_code: D, team_id: 20, valid_from: 2025-03-01, valid_to: null, is_current: true, valid_from_source: roster}
+        - {player_key: 7-2025-01-01, player_name: Mikko Example, position_code: R, roster_team_abbrev: DET, roster_sweater_number: 9, team_id: 10, valid_from: 2025-01-01, valid_to: 2025-02-01, is_current: false, valid_from_source: game}
+        - {player_key: 7-2025-02-01, player_name: Mikko Example, position_code: R, roster_team_abbrev: DET, roster_sweater_number: 9, team_id: 20, valid_from: 2025-02-01, valid_to: 2025-03-01, is_current: false, valid_from_source: game}
+        - {player_key: 7-2025-03-01, player_name: Mikko Example, position_code: R, roster_team_abbrev: DET, roster_sweater_number: 9, team_id: 10, valid_from: 2025-03-01, valid_to: null, is_current: true, valid_from_source: roster}
+        - {player_key: 8-2025-03-01, player_name: New Player, position_code: D, roster_team_abbrev: BOS, roster_sweater_number: 44, team_id: 20, valid_from: 2025-03-01, valid_to: null, is_current: true, valid_from_source: roster}
+        - {player_key: 9-2024-03-01, player_name: Old Player, position_code: C, roster_team_abbrev: null, roster_sweater_number: null, team_id: 10, valid_from: 2024-03-01, valid_to: null, is_current: true, valid_from_source: game}
 
   - name: incremental_run_takes_only_newer_games
     model: fct_events

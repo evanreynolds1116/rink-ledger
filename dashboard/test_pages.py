@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -40,6 +41,29 @@ def test_page_runs_for_every_measure(page, name):
             assert not group.set_value(label).run().exception, label
 
 
+def test_every_team_has_a_full_roster_page(page):
+    app = page("team_rosters")
+    teams = app.selectbox(key="roster_team")
+    assert len(teams.options) == 32
+    data = (HERE / "data" / "rosters.parquet").as_posix()
+    with duckdb.connect() as con:
+        sizes = dict(con.execute(f"select team, count(*) from '{data}' group by 1").fetchall())
+    for team, size in sizes.items():
+        app.selectbox(key="roster_team").set_value(team).run()
+        assert not app.exception, team
+        # Forwards, defense and goalies: nobody left out, nobody twice.
+        assert [len(table.value) > 0 for table in app.dataframe] == [True] * 3, team
+        assert sum(len(table.value) for table in app.dataframe) == size, team
+
+
+def test_age_counts_only_birthdays_that_have_come(monkeypatch):
+    monkeypatch.syspath_prepend(str(HERE))
+    import common
+
+    born = pd.Series(pd.to_datetime(["2000-12-27", "2000-12-28", "2000-12-29", "2004-02-29"]))
+    assert common.age(born, pd.Timestamp("2026-12-28")).tolist() == [26, 26, 25, 22]
+
+
 def test_a_skater_who_never_shot_still_has_a_card(page):
     app = page("player_cards")
     skaters = app.selectbox[0]
@@ -65,7 +89,9 @@ def test_every_exported_metric_is_defined_in_the_semantic_layer(monkeypatch):
 
     models = "\n".join(p.read_text("utf-8") for p in (ROOT / "dbt" / "models").rglob("*.yml"))
     defined = set(re.findall(r"- name: (\w+)", models))
-    used = {name for metrics, _, _ in export.QUERIES.values() for name in metrics.split(",")}
+    used = {
+        name for metrics, _, _ in export.QUERIES.values() if metrics for name in metrics.split(",")
+    }
     assert used <= defined
 
 
