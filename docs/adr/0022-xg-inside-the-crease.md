@@ -1,7 +1,8 @@
 # ADR 0022: Expected goals inside the crease
 
 - **Date:** 2026-12-30
-- **Status:** Proposed. Adds one input to the model in ADR 0015.
+- **Status:** Accepted by the project owner on 2026-12-30. Adds one input to the model in
+  ADR 0015.
 
 ## Context
 
