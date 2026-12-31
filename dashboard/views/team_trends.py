@@ -3,6 +3,7 @@
 import altair as alt
 import streamlit as st
 from common import colors, load, pick_season, reference_line, show
+from teams import team_heading
 
 MEASURES = {
     "Expected goals share": (
@@ -50,8 +51,9 @@ st.write(meaning)
 ranked = seasons.sort_values(field, ascending=False).reset_index(drop=True)
 place = ranked.index[ranked["team"] == team][0] + 1
 value = ranked.loc[place - 1, field]
+st.html(team_heading(team))
 st.metric(
-    f"{team}, whole season",
+    f"{measure}, whole season",
     format(value, number),
     f"{place} of {len(ranked)}",
     "off",

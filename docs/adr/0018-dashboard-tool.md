@@ -31,6 +31,15 @@ The plan also says that every number on the dashboard must trace to a defined me
    database token, and CI can open every page.
 4. **Regular season only**, so that seasons compare fairly.
 
+## Update, 2026-12-30: team colors, not logos
+
+The NHL's data links to team logos and player photos, but its
+[terms](https://www.nhl.com/info/terms-of-service) ask for written consent to reproduce the
+logos and limit its other content to personal use. This site is public, so it shows
+neither. Badges and nameplates are drawn from team colors, abbreviations and sweater
+numbers instead (`dashboard/teams.py`). The number is the one the skater wore most for the
+team they played most for that season.
+
 ## Consequences
 
 - The dashboard is as fresh as the last export. Refreshing it from the nightly run is a
