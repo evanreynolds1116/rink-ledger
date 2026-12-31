@@ -42,8 +42,8 @@ team they played most for that season.
 
 ## Consequences
 
-- The dashboard is as fresh as the last export. Refreshing it from the nightly run is a
-  separate change, once that run is live.
+- The dashboard is as fresh as the last export. The nightly run makes one each morning
+  (ADR 0020).
 - A new number on a page needs a metric first.
 - The shot map needed rink squares, `shot__rink_x` and `shot__rink_y`, and the metric
   `goal_rate`. The team page needed `team_games`, to leave out months of under 4 games.

@@ -195,7 +195,7 @@ No PR merges unless ingestion tests, `dbt build` and SQL lint all pass.
 
 **Nightly (`nightly.yml`)**
 
-At about 5 a.m. Central, on the GitHub runner: copy raw data and snapshots from MotherDuck, load yesterday's games and re-pull the last 7 days, run `dbt build`, and push the results back to MotherDuck if every test passed (ADR 0016). Then redeploy the dashboard (Phase 3). The docs site updates on merges to `main`.
+At about 5 a.m. Central, on the GitHub runner: copy raw data and snapshots from MotherDuck, load yesterday's games and re-pull the last 7 days, run `dbt build`, and push the results back to MotherDuck if every test passed (ADR 0016). Then commit the dashboard's new data to `main`, which redeploys it (ADR 0020). The docs site updates on merges to `main`.
 
 ## Phases
 

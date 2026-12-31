@@ -24,8 +24,7 @@ every design choice is written down.
 | dbt | 30 models, 431 tests, 48 metrics |
 
 > **Status:** everything below is built and live. A [nightly run](#the-hosted-copy) keeps a
-> hosted copy of the warehouse up to date; the dashboard shows games through December 28,
-> 2026. The [plan](docs/PLAN.md) tracks what is left.
+> hosted copy of the warehouse and the dashboard up to date. The [plan](docs/PLAN.md) tracks what is left.
 
 ## Architecture
 
@@ -94,8 +93,7 @@ all 4,817 games:
 1. **5v5 ice time,** so that per-60 rates can compare players in the same situation.
 2. **An outside check on shot attempts,** for example against another public shot dataset.
 3. **A better expected goals model near the net,** where it runs low.
-4. **A dashboard that refreshes with the nightly run,** instead of by a manual export.
-5. **A cloud warehouse target,** to compare the same models on BigQuery or Redshift.
+4. **A cloud warehouse target,** to compare the same models on BigQuery or Redshift.
 
 ## Run it locally
 
@@ -130,7 +128,8 @@ The first load also pulls a bio for every player it meets, one request each.
 
 [nightly.yml](.github/workflows/nightly.yml) updates a copy on MotherDuck every morning. It
 builds on GitHub's runner and pushes only if every test passes; the reasons are in
-[docs/adr/0016-nightly-run.md](docs/adr/0016-nightly-run.md). To set up your own, load and
+[docs/adr/0016-nightly-run.md](docs/adr/0016-nightly-run.md). Then it commits the
+dashboard's new data ([ADR 0020](docs/adr/0020-dashboard-refresh.md)). To set up your own, load and
 build locally first, then create a MotherDuck access token and:
 
 ```sh
@@ -177,9 +176,9 @@ To run it yourself:
 uv run streamlit run dashboard/app.py
 ```
 
-It reads small files saved in `dashboard/data`, so it runs without the warehouse. To
-refresh them after a build, set `RINK_DUCKDB_PATH` to your database and run
-`uv run python dashboard/export.py`.
+It reads small files saved in `dashboard/data`, so it runs without the warehouse. The
+nightly run refreshes them. To do it by hand after a build, set `RINK_DUCKDB_PATH` to your
+database and run `uv run python dashboard/export.py`.
 
 ## Ask in plain English
 

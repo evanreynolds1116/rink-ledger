@@ -4,12 +4,14 @@
 
 Every number comes from `mf query`, so each one traces to a definition explained in
 docs/metrics.md. This script joins and renames the results. It never calculates a metric.
+The nightly run commits the files it changes (docs/adr/0020-dashboard-refresh.md).
 """
 
 from __future__ import annotations
 
 import csv
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -169,20 +171,68 @@ def run_query(name: str, folder: Path) -> None:
     print(f"  {name}: {len(rows) - 1} rows", flush=True)
 
 
+def same(con: duckdb.DuckDBPyConnection, old: Path, new: Path) -> bool:
+    """Whether two files hold the same rows. Sums can differ in the last decimals between runs."""
+
+    def describe(path: Path) -> tuple:
+        file = f"'{path.as_posix()}'"
+        columns = con.execute(f"select column_name, column_type from (describe from {file})")
+        return columns.fetchall(), con.execute(f"select count(*) from {file}").fetchone()
+
+    if describe(old) != describe(new):
+        return False
+    differs = " or ".join(
+        f"old.{name} is distinct from new.{name}"
+        + (f" and coalesce(abs(old.{name} - new.{name}) > 1e-9, true)" if kind == "DOUBLE" else "")
+        for name, kind in describe(new)[0]
+    )
+    # Every file is sorted, so rows line up by position.
+    pairs = f"'{old.as_posix()}' as old positional join '{new.as_posix()}' as new"
+    return con.execute(f"select count(*) from {pairs} where {differs}").fetchone() == (0,)
+
+
+def replace_changed(fresh: Path, data: Path) -> list[str]:
+    """Copy the files that changed from `fresh` to `data`, and return their names."""
+
+    def games_through(folder: Path):
+        file = (folder / "about.parquet").as_posix()
+        return con.execute(f"select games_through from '{file}'").fetchone()[0]
+
+    data.mkdir(exist_ok=True)
+    changed = []
+    with duckdb.connect() as con:
+        if (data / "about.parquet").exists():
+            old, new = games_through(data), games_through(fresh)
+            if new is None or new < old:
+                raise SystemExit(
+                    f"The dashboard has games through {old}, but this database only has them "
+                    f"through {new}. Nothing was replaced. Run `rink pull` and build first."
+                )
+        for made in sorted(fresh.glob("*.parquet")):
+            saved = data / made.name
+            if saved.exists() and same(con, saved, made):
+                continue
+            shutil.copyfile(made, saved)
+            changed.append(made.stem)
+    return changed
+
+
 def write_files(folder: Path) -> None:
+    fresh = folder / "fresh"
+    fresh.mkdir()
     with duckdb.connect() as con:
         for name in QUERIES:
             source = (folder / f"{name}.csv").as_posix()
             con.execute(f"create table {name} as from read_csv('{source}', nullstr=['', 'None'])")
         for name, sql in FILES.items():
-            target = (DATA / f"{name}.parquet").as_posix()
+            target = (fresh / f"{name}.parquet").as_posix()
             con.execute(f"copy ({sql}) to '{target}' (format parquet, compression zstd)")
             rows = con.execute(f"select count(*) from '{target}'").fetchone()[0]
             print(f"{name}.parquet: {rows} rows")
+    print("changed:", ", ".join(replace_changed(fresh, DATA)) or "nothing")
 
 
 def main() -> None:
-    DATA.mkdir(exist_ok=True)
     os.chdir(ROOT)
     os.environ.update(DBT_PROJECT_DIR="dbt", DBT_PROFILES_DIR="dbt")
     # Points MetricFlow at the database in RINK_DUCKDB_PATH.

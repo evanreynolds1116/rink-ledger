@@ -1,4 +1,5 @@
-# Loads last night's games and updates the hosted warehouse on MotherDuck.
+# Loads last night's games, updates the hosted warehouse on MotherDuck, and refreshes
+# the public dashboard's data.
 # The work happens here, in a DuckDB file on the runner. MotherDuck keeps the raw data,
 # snapshots and finished tables between nights. See docs/adr/0016-nightly-run.md.
 # Needs a repository secret named MOTHERDUCK_TOKEN.
@@ -25,6 +26,8 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      dashboard: ${{ steps.export.outputs.changed }}
     env:
       RINK_DUCKDB_PATH: ${{ github.workspace }}/rink_ledger.duckdb
       DBT_PROJECT_DIR: dbt
@@ -75,10 +78,61 @@ jobs:
           MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
         run: uv run rink push models
 
+      # The page tests run on the new files before anyone sees them.
+      - name: Export and test the dashboard's data
+        id: export
+        run: |
+          uv run python dashboard/export.py
+          uv run pytest dashboard
+          if [ -n "$(git status --porcelain dashboard/data)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Hand the data to the next job
+        if: steps.export.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-data
+          path: dashboard/data/*.parquet
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Summarize
         if: always()
         run: |
           if [ -f dbt/target/run_results.json ]; then
             uv run python .github/scripts/dbt_summary.py \
               dbt/target/run_results.json "everything (nightly)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # A job of its own, so that only these steps can write to the repository.
+  # See docs/adr/0020-dashboard-refresh.md.
+  publish-dashboard:
+    needs: update
+    # Started from another branch, the push would put that branch's code on main.
+    if: needs.update.outputs.dashboard == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # The commit that this run tested, even if main has moved since.
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dashboard-data
+          path: dashboard/data
+
+      # The public app redeploys when main changes. If main moved during the run, the new
+      # code was not tested with this data, and the push is refused.
+      - name: Commit the data to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dashboard/data
+          git commit -m "Refresh the dashboard's data"
+          if ! git push origin HEAD:main; then
+            echo "::error::The data was not published. If main changed during the run, the next run will publish it."
+            exit 1
           fi
