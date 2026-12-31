@@ -16,7 +16,8 @@ Two kinds of event are less clear:
 
 The league publishes shot-attempt totals, but its stats API refused the queries
 needed to compare them with ours. **This definition has not been checked against
-official totals.**
+official totals.** It has since been checked against MoneyPuck's: see
+[ADR 0024](0024-shot-attempt-check.md).
 
 ## Options for shots blocked by a teammate
 

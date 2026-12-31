@@ -79,10 +79,16 @@ all 4,817 games:
 | Plus/minus, from who was on the ice | Equal for 99.94% of 173,393 skater-games |
 | Expected goals, on the 2026-27 season held out of training | 3,666 expected, 3,674 scored. Within 6 feet of the net, 308 and 315 |
 
+The boxscore has no shot attempts (Corsi), so those are compared with
+[MoneyPuck.com](https://moneypuck.com/data.htm) instead. Over four regular seasons the two
+differ by 134 of about 541,000, or 0.025%, and by at most 5 for one team in a season. In the 247
+games checked one by one, all but one missing attempt was a penalty shot, which we leave out on
+purpose ([ADR 0024](docs/adr/0024-shot-attempt-check.md)).
+
 **Known limits**
 
-- Shot attempts (Corsi) have not been compared with the league's own totals, because its
-  stats API refused the queries.
+- MoneyPuck probably starts from the same play-by-play, so that check covers how attempts are
+  counted, not whether the league recorded every one.
 - Expected goals is a little high for sharp angles, and knows nothing about the shooter,
   the goalie or the pass before the shot.
 - Takeaways drop by about a third after 2023-24, probably because the league changed how it
@@ -90,9 +96,8 @@ all 4,817 games:
 
 ## What I would do next
 
-1. **An outside check on shot attempts,** for example against another public shot dataset.
-2. **Better expected goals from sharp angles,** where it runs high.
-3. **A cloud warehouse target,** to compare the same models on BigQuery or Redshift.
+1. **Better expected goals from sharp angles,** where it runs high.
+2. **A cloud warehouse target,** to compare the same models on BigQuery or Redshift.
 
 ## Run it locally
 

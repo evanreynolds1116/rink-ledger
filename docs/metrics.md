@@ -23,7 +23,8 @@ at 5v5 run from about 40% to 60%.
   who is shooting, and rates sharp angles too high ([ADR 0015](adr/0015-xg-model.md),
   [ADR 0022](adr/0022-xg-inside-the-crease.md)).
 - Shots blocked by a teammate count toward CF% ([ADR 0006](adr/0006-shot-attempts.md)).
-  CF% has not been checked against the league's own totals.
+  Attempts match MoneyPuck's to within 0.04% a season; the main difference is penalty shots,
+  which are left out here ([ADR 0024](adr/0024-shot-attempt-check.md)).
 
 ## PDO
 
