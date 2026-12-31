@@ -236,7 +236,7 @@ Done when a traded player's games attach to the right team on each date, and at 
 
 - [x] Semantic models and the metrics in the table above; `mf validate-configs` in CI
 - [x] `docs/metrics.md` glossary
-- [ ] Streamlit dashboard (ADR 0018), built and then public: league shot map, team 5v5 trends, player cards, shot funnel by team
+- [x] Streamlit dashboard (ADR 0018), built and then public: league shot map, team 5v5 trends, player cards, shot funnel by team
 - [x] AI query demo through MetricFlow, with three worked examples in the README
 - [x] README polish: architecture diagram, design decisions, what you would do next
 
