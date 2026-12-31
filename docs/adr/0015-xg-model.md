@@ -1,7 +1,8 @@
 # ADR 0015: The expected goals model
 
 - **Date:** 2026-12-29
-- **Status:** Accepted
+- **Status:** Accepted. ADR 0022 adds an input for shots inside the crease. The numbers below
+  are for the model without it.
 
 ## Context
 
@@ -58,8 +59,8 @@ included, so the test is not completely independent of them.
 ## Consequences
 
 - xG is a rough guide for a single shot, and better over many. From past seasons, it is
-  too low within 5 feet of the net (14% against 23% scored) and too high for sharp angles
-  (5% against 4%).
+  too low within 5 feet of the net (14% against 23% scored, fixed in ADR 0022) and too high
+  for sharp angles (5% against 4%).
 - It does not know the shooter, the goalie, or whether there was a pass or a screen.
 - Shorthanded shots score about 1.2 times as often as the model says. There are few.
 - After retraining, run `dbt build --full-refresh`: `fct_shot_attempts` is incremental, so

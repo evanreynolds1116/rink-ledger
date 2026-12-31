@@ -66,6 +66,29 @@ shots as (
     from sequenced
     where event_type in ('goal', 'shot-on-goal', 'missed-shot') and period_type != 'SO'
 
+),
+
+located as (
+
+    select
+        event_id,
+        game_id,
+        team_id,
+        shooter_player_id,
+        goalie_in_net_id,
+        strength_category,
+        is_goal,
+        is_xg_eligible,
+        sqrt(power(feet_in_front_of_net, 2) + power(feet_to_side_of_net, 2)) as distance_feet,
+        degrees(atan2(abs(feet_to_side_of_net), feet_in_front_of_net)) as angle_degrees,
+        shot_type_group,
+        previous_event_type,
+        seconds_since_previous,
+        is_previous_own,
+        previous_x,
+        _loaded_at
+    from shots
+
 )
 
 select
@@ -77,8 +100,10 @@ select
     strength_category,
     is_goal,
     is_xg_eligible,
-    sqrt(power(feet_in_front_of_net, 2) + power(feet_to_side_of_net, 2)) as distance_feet,
-    degrees(atan2(abs(feet_to_side_of_net), feet_in_front_of_net)) as angle_degrees,
+    distance_feet,
+    -- The crease reaches 6 feet from the center of the net (ADR 0022).
+    greatest(6 - distance_feet, 0) as feet_inside_crease,
+    angle_degrees,
     shot_type_group,
     seconds_since_previous,
     coalesce(
@@ -101,4 +126,4 @@ select
         false
     ) as is_rush,
     _loaded_at
-from shots
+from located

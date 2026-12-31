@@ -19,6 +19,7 @@ model as (
     select
         max(coefficient) filter (where term = 'intercept') as intercept,
         max(coefficient) filter (where term = 'distance_feet') as distance_feet,
+        max(coefficient) filter (where term = 'feet_inside_crease') as feet_inside_crease,
         max(coefficient) filter (where term = 'angle_degrees') as angle_degrees,
         max(coefficient) filter (where term = 'is_snap') as is_snap,
         max(coefficient) filter (where term = 'is_slap') as is_slap,
@@ -43,6 +44,7 @@ scored as (
         features.is_xg_eligible,
         model.intercept
         + model.distance_feet * features.distance_feet
+        + model.feet_inside_crease * features.feet_inside_crease
         + model.angle_degrees * features.angle_degrees
         + case features.shot_type_group
             when 'wrist' then 0
