@@ -41,4 +41,5 @@ add up percentages, and the answer still looks right.
 - A question with no matching metric gets an error that says so. Adding a metric in dbt
   makes it available here with no change to the server.
 - CI compares the README's three questions with plain SQL. It does not call a model.
-- Minimums on ice time count all strengths, because there is no 5v5 ice time yet.
+- A minimum on `ice_time_minutes` counts all strengths. One on `skater_minutes` follows the
+  question's 5v5 filter (ADR 0021).

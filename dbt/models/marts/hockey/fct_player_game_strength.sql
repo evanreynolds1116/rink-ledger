@@ -1,6 +1,7 @@
 -- The same counts as fct_player_game, with 5v5 as a row instead of a second set of
 -- columns, so metrics can filter on it (ADR 0017).
 -- Only skaters in games with shift data, because nobody else has on-ice counts.
+-- toi_seconds and points are the skater's own. The rest counts everyone's shots.
 with player_games as (
 
     select * from {{ ref('fct_player_game') }}
@@ -18,6 +19,8 @@ at_5v5 as (
         player_id,
         team_id,
         true as is_5v5,
+        toi_seconds_5v5 as toi_seconds,
+        points_5v5 as points,
         on_ice_shot_attempts_for_5v5 as shot_attempts_for,
         on_ice_shot_attempts_against_5v5 as shot_attempts_against,
         on_ice_unblocked_attempts_for_5v5 as unblocked_attempts_for,
@@ -44,6 +47,8 @@ at_other_strengths as (
         player_id,
         team_id,
         false as is_5v5,
+        toi_seconds - toi_seconds_5v5 as toi_seconds,
+        points - points_5v5 as points,
         on_ice_shot_attempts_for - on_ice_shot_attempts_for_5v5 as shot_attempts_for,
         on_ice_shot_attempts_against - on_ice_shot_attempts_against_5v5 as shot_attempts_against,
         on_ice_unblocked_attempts_for - on_ice_unblocked_attempts_for_5v5 as unblocked_attempts_for,
@@ -78,6 +83,8 @@ select
     player_id,
     team_id,
     is_5v5,
+    toi_seconds,
+    points,
     shot_attempts_for,
     shot_attempts_against,
     unblocked_attempts_for,

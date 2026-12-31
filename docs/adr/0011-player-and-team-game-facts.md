@@ -41,6 +41,5 @@ charts. The sources overlap, and each leaves something out:
 
 - Averages of on-ice columns skip unknown games on their own. Rates must also leave
   those games' ice time out.
-- 5v5 ice time is not here yet, so 5v5 counts can give percentages but not per-60
-  rates.
+- 5v5 ice time came later (ADR 0021), so 5v5 counts can now give per-60 rates too.
 - Expected goals come from `int_shots__xg` (ADR 0015).

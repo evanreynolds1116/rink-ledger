@@ -118,6 +118,8 @@ Rename to snake\_case, cast types, unnest JSON arrays, and dedupe to the latest 
 | `int_events__enriched` | One row per game event | Adds game seconds elapsed, score state, strength state (5v5, PP, SH, EN), and coordinates normalized to one attacking direction |
 | `int_shifts__cleaned` | One row per player shift | Fixes overlapping and zero-length shifts; flags goalies |
 | `int_events__players_on_ice` | One row per event × skater on ice | Range join of event time to shift start/end. Document the boundary rule (a shift ending at the second of a faceoff) in an ADR |
+| `int_strength__timed` | One row per stretch between line changes | Counts skaters and goalies on each side, to time each strength (ADR 0021) |
+| `int_ice_time__split` | One row per player per game per strength state | Splits ice time by strength, for 5v5 per-60 rates |
 | `int_shots__features` | One row per unblocked shot | Distance, angle, shot type, rebound, quick follow-up and rush, the inputs to xG (ADR 0014) |
 | `int_shots__xg` | One row per unblocked shot | Simple, documented xG: logistic regression on distance, angle, shot type, rebound, quick follow-up, rush and power play, trained once in Python and applied in SQL from seeded coefficients (ADR 0015) |
 
@@ -163,7 +165,7 @@ Each metric is defined once, in `models/semantic/` or next to the table it count
 | Fenwick For % (FF%) | Unblocked attempts for ÷ (for + against) | Same as CF%; removes shot blocking |
 | Expected goals % (xGF%) | xG for ÷ (xG for + xG against) | Only as good as the simple xG model |
 | PDO | On-ice shooting % + on-ice save % | Regresses toward 1.000; mostly luck |
-| Points per 60 | Points ÷ TOI seconds × 3,600 | Noisy below about 200 minutes |
+| Points per 60 | Points ÷ TOI seconds × 3,600, at 5v5 or all strengths (ADR 0021) | Noisy below about 200 minutes |
 | Shot funnel conversion | Attempts → unblocked → on goal → goals, rate at each step | Blocks and misses are scorer-recorded, varies by arena |
 | Goals above expected | Goals − xG | Small samples swing widely |
 

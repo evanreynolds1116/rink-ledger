@@ -34,9 +34,41 @@ on_ice as (
 
 ),
 
+ice_time as (
+
+    select * from {{ ref('int_ice_time__split') }}
+
+),
+
 charted_games as (
 
     select distinct game_id from {{ ref('int_shifts__cleaned') }}
+
+),
+
+ice_time_5v5 as (
+
+    select
+        game_id,
+        player_id,
+        sum(toi_seconds) as toi_seconds
+    from ice_time
+    where strength_state = '5v5'
+    group by 1, 2
+
+),
+
+goals as (
+
+    select
+        goal_credits.game_id,
+        goal_credits.period_type,
+        goal_credits.scoring_player_id,
+        goal_credits.assist1_player_id,
+        goal_credits.assist2_player_id,
+        coalesce(attempts.strength_state = '5v5', false) as is_5v5
+    from goal_credits
+    left join attempts on goal_credits.event_id = attempts.event_id
 
 ),
 
@@ -45,23 +77,26 @@ credits as (
 
     select
         game_id,
+        is_5v5,
         scoring_player_id as player_id,
         'goal' as credit
-    from goal_credits
+    from goals
     where period_type != 'SO'
     union all
     select
         game_id,
+        is_5v5,
         assist1_player_id as player_id,
         'primary_assist' as credit
-    from goal_credits
+    from goals
     where period_type != 'SO' and assist1_player_id is not null
     union all
     select
         game_id,
+        is_5v5,
         assist2_player_id as player_id,
         'secondary_assist' as credit
-    from goal_credits
+    from goals
     where period_type != 'SO' and assist2_player_id is not null
 
 ),
@@ -73,7 +108,8 @@ scoring as (
         player_id,
         count(*) filter (where credit = 'goal') as goals,
         count(*) filter (where credit = 'primary_assist') as primary_assists,
-        count(*) filter (where credit = 'secondary_assist') as secondary_assists
+        count(*) filter (where credit = 'secondary_assist') as secondary_assists,
+        count(*) filter (where is_5v5) as points_5v5
     from credits
     group by 1, 2
 
@@ -189,6 +225,11 @@ select
 
     -- ice time
     player_games.toi_seconds,
+    -- Boxscore and shifts can differ by a few seconds, and 5v5 is never more than the total.
+    case
+        when charted_games.game_id is not null
+            then least(coalesce(ice_time_5v5.toi_seconds, 0), player_games.toi_seconds)
+    end as toi_seconds_5v5,
     player_games.shifts,
 
     -- the player's own numbers
@@ -196,6 +237,7 @@ select
     coalesce(scoring.primary_assists, 0) as primary_assists,
     coalesce(scoring.secondary_assists, 0) as secondary_assists,
     coalesce(scoring.goals + scoring.primary_assists + scoring.secondary_assists, 0) as points,
+    coalesce(scoring.points_5v5, 0) as points_5v5,
     coalesce(shooting.shot_attempts, 0) as shot_attempts,
     coalesce(shooting.shots_on_goal, 0) as shots_on_goal,
     coalesce(shooting.xg, 0) as xg,
@@ -239,6 +281,10 @@ left join players
         and games.game_date >= players.valid_from
         and (games.game_date < players.valid_to or players.valid_to is null)
 left join charted_games on player_games.game_id = charted_games.game_id
+left join ice_time_5v5
+    on
+        player_games.game_id = ice_time_5v5.game_id
+        and player_games.player_id = ice_time_5v5.player_id
 left join scoring
     on player_games.game_id = scoring.game_id and player_games.player_id = scoring.player_id
 left join shooting

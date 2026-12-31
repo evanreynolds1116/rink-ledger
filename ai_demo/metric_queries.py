@@ -237,7 +237,7 @@ class Metrics:
         self._check_fields(group_by, fields, [name])
         if query.five_on_five and not self._strength_field(fields):
             query = query.model_copy(update={"five_on_five": False})
-            notes.append(f"The {name} minimum counts all strengths; there is no 5v5 version.")
+            notes.append(f"The {name} minimum counts all strengths, because it has no 5v5 filter.")
         where = self._where(query, season, fields, [name])
         found = self._run(self._layer.sql([name], group_by, where))
         amounts = {tuple(row[g] for g in group_by): row[name] for row in found}
@@ -288,7 +288,8 @@ class Metrics:
             if strength is None:
                 raise QueryError(
                     f"There is no 5v5 filter for {', '.join(metrics)}. Skater, team and shot "
-                    "metrics need separate queries, and ice time only exists at all strengths."
+                    "metrics need separate queries. For 5v5 ice time and points, use "
+                    "skater_minutes and skater_points."
                 )
             where.append(f"{{{{ Dimension('{strength}') }}}} = true")
         for op, day in ((">=", query.start_date), ("<=", query.end_date)):
